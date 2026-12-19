@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dead Ground</title>
+<script>
+  // Return links written as /g/name-key open the game with that key.
+  var m = location.pathname.match(/\/g\/([a-z0-9]*-?[a-z0-9]{6,})/i);
+  location.replace('/' + (m ? '?g=' + m[1] : ''));
+</script>
+</head>
+<body>
+<p>Taking you to <a href="/">Dead Ground</a>.</p>
+</body>
+</html>
