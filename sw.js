@@ -8,8 +8,9 @@ self.addEventListener('push', e => {
     body: d.body || 'Something happened in your world. Check your dispatch.',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    tag: d.tag || 'deadground',
-    renotify: true,
+    // A fresh tag each time, so a new alert is never treated as a quiet update of an old one. silent:false asks for the phone's own sound.
+    tag: (d.tag || 'deadground') + '-' + Date.now(),
+    silent: false,
     data: { url: d.url || '/' }
   }));
 });
