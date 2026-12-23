@@ -5,7 +5,7 @@
   const AI = [['g2','Adeyemi'],['g3','Lindqvist'],['g4','Vashenko'],['g5','Kaur'],['g6','Ishikawa'],['g7','Brandt'],['g8','Moreau'],['g9','Okafor']];
   const NAME = Object.fromEntries(AI), clone = x => JSON.parse(JSON.stringify(x));
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  const STORE = 'deadground.soundtest2';
+  const STORE = 'deadground.soundtest3';
   const start = () => ({ turn:2137, day:45, id:100, mid:10, money:60000, fuel:2400, wins:0, regions:clone(REGIONS), warn:['pacific_marches'], ops:[], exps:[], log:[], msgs:[], closed:false, human:true,
     forces:{ inf:60, gren:40, snip:10, sf:6, off:6, apc:10, tank:10, drone:4, heli:4, fjet:3, bomb:1, msl:3 },
     buildings:{ barracks:2, hangar:1, motorpool:1, hq:1, depot:4, synth:1, radio:1, flak:1, silo:1 } });
@@ -18,7 +18,7 @@
   function fill() {
     w = start();
     AI.forEach(([id, n], i) => ['took','held','lost'].forEach((m, j) => { if ((i + j) % 3 === 0) radio(n, m, 'Gulf Corridor'); }));
-    add('You took command of seat 1. This is the practice world for the sound test.', 'info');
+    add('This is the practice world.', 'info');
     save();
   }
   let sample = false;
@@ -35,7 +35,7 @@
     Object.keys(localStorage).filter(x => /^deadground\.(seen|start)/.test(x)).forEach(x => localStorage.removeItem(x)); save();
   }
   window.DG_NEWCOMER = newcomer;
-  if (!w || !w.regions) { try { Object.keys(localStorage).filter(k => /^deadground\.seen/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {} fill(); sample = true; }
+  if (!w || !w.regions) { try { Object.keys(localStorage).filter(k => /^deadground\.(seen|start)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {} fill(); sample = true; }
   const mine = r => r.owner === 'me';
   const officer = (by, label) => w.taken.push({ id:'t' + (++w.id), label:label || 'One of your officers', by, ransom:2400, day:w.day });
   if (!w.taken) { w.taken = []; w.prisoners = []; w.spied = {}; w.runs = {}; officer('g6', 'Colonel Reyes'); save(); }
@@ -102,7 +102,7 @@
       resolve();
       if (action === 'state') return clone({ turn:w.turn, day:w.day, turnsPerDay:48, seasonDays:120, turnMinutes:30, closed:false, worldNo:0,
         startedAt:new Date(Date.now() - (w.turn - 1) * 1800000 - 600000).toISOString(),
-        me:{ id:'me', name:'Flavius Silva', seat:1, money:w.money, fuel:w.fuel, points:w.fresh ? 0 : 260, spent:0, forces:w.forces, buildings:w.buildings, queue:w.queue || [], ops:w.ops, exps:w.exps, prisoners:w.prisoners, taken:w.taken, spied:w.spied, allies:w.allies || [], broken:w.broken || [], offers:[] },
+        me:{ id:'me', name:'Flavius Silva', seat:1, money:w.money, fuel:w.fuel, points:w.fresh ? (w.pts || 0) : 260, spent:0, forces:w.forces, buildings:w.buildings, queue:w.queue || [], ops:w.ops, exps:w.exps, prisoners:w.prisoners, taken:w.taken, spied:w.spied, allies:w.allies || [], broken:w.broken || [], offers:[] },
         regions:w.regions, spreadWarn:w.warn, nextSpread:50,
         generals:[{ id:'me', seat:1, name:'Flavius Silva', ai:false }, ...AI.map(([id, name], i) => ({ id, seat:i + 2, name, ai:true, temper:'Practice opponent.' }))].map(g => ({ ...g, regions:w.regions.filter(r => r.owner === g.id).length, score:200 })),
         dispatches:w.log.slice(0, 120), messages:w.msgs.slice(0, 60) });
@@ -164,6 +164,7 @@
     btn('Start the practice world over', () => { localStorage.removeItem(STORE); Object.keys(localStorage).filter(k => /^deadground\.(seen|start)/.test(k)).forEach(k => localStorage.removeItem(k)); location.reload(); }, el('li', '', ul));
     btn('Be a brand new player, easy start', () => { newcomer('ashlands'); location.reload(); }, el('li', '', ul));
     btn('Be a brand new player, hard start', () => { newcomer('siberian_waste'); location.reload(); }, el('li', '', ul));
+    btn('Skip ahead one day', () => { w.turn += 48; w.day += 1; if (w.fresh) { const inc = w.regions.filter(mine).reduce((a, r) => a + r.cash, 0); w.money = Math.max(0, w.money + inc - 500); w.pts = (w.pts || 0) + 9; } save(); location.reload(); }, el('li', '', ul));
     p.appendChild(st);
     document.body.insertBefore(p, document.body.firstChild);
     document.title = 'Dead Ground sound test';
