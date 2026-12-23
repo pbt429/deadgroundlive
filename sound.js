@@ -231,7 +231,7 @@
     geiger: level => fx('geiger_' + level),
     // Covert work: the start line, a breath, then how it went. Resolves when the result is being spoken.
     mission(op, status) {
-      const spy = op === 'spy', won = spy || / succeeded\./.test(status);
+      const spy = ['spy','interrogate','ransom','payRansom'].indexOf(op) >= 0, won = spy || / succeeded\./.test(status);
       if (!spy && !won && !/ was compromised\./.test(status)) return Promise.resolve();
       const steps = [['voice', 'intel_' + op + '_start', 1.4], ['voice', 'intel_' + op + (won ? '_won' : '_lost'), 0.3]];
       if (!won) steps.push(['voice', /did not come back/.test(status) ? 'intel_team_lost' : 'intel_team_out']);

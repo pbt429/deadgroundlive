@@ -78,6 +78,8 @@ rep("order(kind, key, n) { this.run('order', { kind, item:key, n }, 'buildStatus
 rep("buyFuel(n) { this.run('buyFuel', { n }, 'buildStatus'); }","buyFuel(n) { this.run('buyFuel', { n }, 'buildStatus', () => this.snd && this.snd.ordered('fuel')); }")
 rep("this.run('spy', { target:this.idOf[name] }, 'intelStatus');","this.run('spy', { target:this.idOf[name] }, 'intelStatus', null, t => this.snd && this.snd.mission('spy', t));")
 rep("this.run('covert', { op:id, target:mark }, 'intelStatus');","this.run('covert', { op:id, target:mark }, 'intelStatus', null, t => this.snd && this.snd.mission(id, t));")
+for a,x in (('payRansom','t'),('ransom','p'),('interrogate','p')):
+    rep("this.run('%s', { id:%s.id }, 'intelStatus')"%(a,x),"this.run('%s', { id:%s.id }, 'intelStatus', null, m => this.snd && this.snd.mission('%s', m))"%(a,x,a))
 rep("launchExpedition(id) { this.run('expedition', { siteId:id }, 'deadStatus'); }","""launchExpedition(id) {
     const r = this.state.regions.find(x => x.id === id);
     this.run('expedition', { siteId:id }, 'deadStatus', () => this.snd && r && this.snd.geiger(this.snd.geigerLevel(this.siteTier(r))));
