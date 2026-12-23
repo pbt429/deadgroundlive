@@ -22,6 +22,19 @@
     save();
   }
   let sample = false;
+  // A brand new player: real starting army, real starting map, day 9 of the world, orders done in 20 seconds.
+  const HOMES = ['ashlands','iron_marches','maghreb_line','equatorial_green','siberian_waste','monsoon_arch','andine_shelf','southern_cone'];
+  const WILD = { northern_reach:170, gulf_corridor:150, verdant_basin:1500, atlantic_rim:480, boreal_watch:1100, tessarine_plain:1750, the_meridian:820, anatolian_gate:1800, sand_sea:2500, sahel_dust:650, cape_reserve:1250, steppe_khanate:2350, han_basin:3400, indus_delta:1030, pacific_marches:1900, southern_continent:920 };
+  function newcomer(home) {
+    w = start(); let k = 0; w.fresh = true; w.turn = 48 * 8 + 3; w.day = 9; w.money = 8000; w.fuel = 200; w.warn = [];
+    w.taken = []; w.prisoners = []; w.spied = {}; w.runs = {};
+    w.forces = { inf:72, gren:12, snip:2, sf:0, off:2, apc:5, tank:0, drone:0, heli:0, fjet:0, bomb:0, msl:0 };
+    w.buildings = { barracks:1, hangar:0, motorpool:1, hq:1, depot:0, synth:0, radio:0, flak:0, silo:0 };
+    w.regions.forEach(r => { const h = HOMES.indexOf(r.id); delete r.fellDay; delete r.finds; delete r.prevOwner; if (r.id === home) { r.owner = 'me'; r.def = 520; } else if (h >= 0) { r.owner = AI[k++ % 8][0]; r.def = 520; } else { r.owner = 'neutral'; r.def = WILD[r.id]; } });
+    add('You took command of a new seat. The clock is already running.', 'info');
+    Object.keys(localStorage).filter(x => /^deadground\.(seen|start)/.test(x)).forEach(x => localStorage.removeItem(x)); save();
+  }
+  window.DG_NEWCOMER = newcomer;
   if (!w || !w.regions) { try { Object.keys(localStorage).filter(k => /^deadground\.seen/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {} fill(); sample = true; }
   const mine = r => r.owner === 'me';
   const officer = (by, label) => w.taken.push({ id:'t' + (++w.id), label:label || 'One of your officers', by, ransom:2400, day:w.day });
@@ -64,6 +77,7 @@
     const now = Date.now(); let any = false;
     w.ops = w.ops.filter(o => { if (o.done > now) return true; any = true;
       const win = o.mission !== 'assault' || w.wins++ % 2 === 0, r = w.regions.find(x => x.id === o.targetId), foe = NAME[r.owner];
+      if (w.fresh && win) { if (o.mission === 'assault') { r.owner = 'me'; r.def = 90; } if (o.mission === 'siege') r.def = Math.round(r.def * .55); }
       if (o.mission === 'assault' && win) add('Assault on ' + r.name + ' succeeded. Region taken, 200 CV detached as garrison. Loot $1,200. Losses 4 infantry.', 'good', 'battle');
       else if (o.mission === 'assault') add('Ground assault on ' + r.name + ' failed. Losses 9 infantry. Garrison holds at ' + r.def + ' CV.', 'bad', 'battle');
       else if (o.mission === 'missile') add(o.rounds + ' round(s) on ' + r.name + '. Garrison ' + r.def + ' to ' + Math.round(r.def * .6) + ' CV. Rounds expended.', 'good', 'battle');
@@ -88,12 +102,12 @@
       resolve();
       if (action === 'state') return clone({ turn:w.turn, day:w.day, turnsPerDay:48, seasonDays:120, turnMinutes:30, closed:false, worldNo:0,
         startedAt:new Date(Date.now() - (w.turn - 1) * 1800000 - 600000).toISOString(),
-        me:{ id:'me', name:'Flavius Silva', seat:1, money:w.money, fuel:w.fuel, points:260, spent:0, forces:w.forces, buildings:w.buildings, queue:w.queue || [], ops:w.ops, exps:w.exps, prisoners:w.prisoners, taken:w.taken, spied:w.spied, allies:w.allies || [], broken:w.broken || [], offers:[] },
+        me:{ id:'me', name:'Flavius Silva', seat:1, money:w.money, fuel:w.fuel, points:w.fresh ? 0 : 260, spent:0, forces:w.forces, buildings:w.buildings, queue:w.queue || [], ops:w.ops, exps:w.exps, prisoners:w.prisoners, taken:w.taken, spied:w.spied, allies:w.allies || [], broken:w.broken || [], offers:[] },
         regions:w.regions, spreadWarn:w.warn, nextSpread:50,
         generals:[{ id:'me', seat:1, name:'Flavius Silva', ai:false }, ...AI.map(([id, name], i) => ({ id, seat:i + 2, name, ai:true, temper:'Practice opponent.' }))].map(g => ({ ...g, regions:w.regions.filter(r => r.owner === g.id).length, score:200 })),
         dispatches:w.log.slice(0, 120), messages:w.msgs.slice(0, 60) });
       // Money never runs down here, so every order can be tried.
-      if (action === 'order') { const n = b.kind === 'unit' ? Number(b.n) || 1 : 1; (w.queue = w.queue || []).push({ id:'q' + Date.now(), kind:b.kind, key:b.item, n, left:1, done:Date.now() + 20000 }); save(); return { status:(n > 1 ? n + ' \u00d7 ' : '') + LABEL[b.item] + ' ordered. In this practice world it is ready in 20 seconds.' }; }
+      if (action === 'order') { const n = b.kind === 'unit' ? Number(b.n) || 1 : 1; if (w.fresh) { const c = { inf:50, gren:120, snip:400, sf:3600, off:1200, apc:300, tank:500, drone:200, heli:700, fjet:900, bomb:2500, barracks:1000, hangar:2000, motorpool:1500, hq:2600, depot:1200, synth:3500, radio:2500, flak:1800 }[b.item] * n; if (c > w.money) fail('Insufficient funds.'); w.money -= c; } (w.queue = w.queue || []).push({ id:'q' + Date.now(), kind:b.kind, key:b.item, n, left:1, done:Date.now() + 20000 }); save(); return { status:(n > 1 ? n + ' \u00d7 ' : '') + LABEL[b.item] + ' ordered. In this practice world it is ready in 20 seconds.' }; }
       // Covert work takes turns going right and going wrong, so every line can be heard. Rescue goes wrong first.
       if (action === 'spy') { w.spied[b.target] = true; save(); return { status:'Network reporting from Gen. ' + NAME[b.target] + '\u2019s ground. 15% on the resolver against that general for the rest of the season.' }; }
       if (action === 'covert') {
@@ -147,7 +161,9 @@
     const st = document.createElement('p'); st.setAttribute('role', 'status'); st.style.cssText = 'margin:8px 0 0;min-height:21px;color:#c49b2f';
     Object.keys(SCENES).forEach(k => btn(SCENES[k][0], () => { SCENES[k][1](); save(); st.textContent = ''; setTimeout(() => { st.textContent = k === 'quiet' ? 'News cleared.' : 'Done.'; if (k === 'quiet') location.reload(); }, 50); }, el('li', '', ul)));
     btn('Come back tomorrow: reload with fresh news', () => { SCENES.lots[1](); save(); location.reload(); }, el('li', '', ul));
-    btn('Start the practice world over', () => { localStorage.removeItem(STORE); Object.keys(localStorage).filter(k => /^deadground\.seen/.test(k)).forEach(k => localStorage.removeItem(k)); location.reload(); }, el('li', '', ul));
+    btn('Start the practice world over', () => { localStorage.removeItem(STORE); Object.keys(localStorage).filter(k => /^deadground\.(seen|start)/.test(k)).forEach(k => localStorage.removeItem(k)); location.reload(); }, el('li', '', ul));
+    btn('Be a brand new player, easy start', () => { newcomer('ashlands'); location.reload(); }, el('li', '', ul));
+    btn('Be a brand new player, hard start', () => { newcomer('siberian_waste'); location.reload(); }, el('li', '', ul));
     p.appendChild(st);
     document.body.insertBefore(p, document.body.firstChild);
     document.title = 'Dead Ground sound test';

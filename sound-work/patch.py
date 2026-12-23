@@ -1,7 +1,7 @@
 import json,re,sys
 P='/home/claude/deadgroundlive/index.html'
 import subprocess
-src=subprocess.run(['git','-C','/home/claude/deadgroundlive','show','origin/main:index.html'],capture_output=True,check=True).stdout.decode()
+src=subprocess.run(['git','-C','/home/claude/deadgroundlive','show','76c9d84:index.html'],capture_output=True,check=True).stdout.decode()
 L=src.split('\n'); k=max(range(len(L)),key=lambda i:len(L[i]) if L[i].startswith('"<!DOCTYPE') else 0)
 t=json.loads(L[k])
 def rep(a,b,n=1):
@@ -186,6 +186,154 @@ rep("latestFeed: (s.msgs || []).slice(0, 8).map(m => ({ head:","latestFeed: (s.m
 rep("          onRun:() => this.launchExpedition(r.id) };","          onGeiger:() => this.snd && this.snd.geiger(this.snd.geigerLevel(tier)),\n          onRun:() => this.launchExpedition(r.id) };")
 rep("        return { name:r.name, holder: r.owner","        return { onGeiger:() => this.snd && this.snd.geiger(r.contamDay ? 'medium' : 'low'), name:r.name, holder: r.owner")
 rep("if (!first && lastMsg !== null) msgs.filter(m => m.id > lastMsg &&","if (!first) msgs.filter(m => m.id > (lastMsg || 0) &&")
+# --- get started guide (replaces the first-week trainer, which went by the world's day and not the player's)
+a=t.index('              <sc-if value="{{ showOpening }}"'); b=t.index('              <sc-if value="{{ seasonOver }}"')
+t=t[:a]+t[b:]
+a=t.index("      showOpening: this.day() <= 7"); b=t.index("      hasPending: pendingCount > 0,")
+t=t[:a]+t[b:]
+GUIDE="""
+              <sc-if value="{{ gsShow }}" hint-placeholder-val="{{ false }}">
+              <section aria-labelledby="gs-h" style="border:1px solid #3b5670; border-left:3px solid #8fbdf0; background:#111a24; padding:18px 20px; display:flex; flex-direction:column; gap:14px">
+                <h3 id="gs-h" style="margin:0; """+HEAD+"""; color:#8fbdf0">Get started</h3>
+                <p style="margin:0; font-size:14.5px; line-height:1.6; color:#e8e0d6; text-wrap:pretty">{{ gsIntro }}</p>
+                <sc-if value="{{ gsOpen }}" hint-placeholder-val="{{ true }}">
+                <ol style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px">
+                  <sc-for list="{{ gsSteps }}" as="g" hint-placeholder-count="5">
+                    <li style="{{ g.style }}">
+                      <h4 style="margin:0; font-size:15px; font-weight:600; color:{{ g.color }}">{{ g.title }}</h4>
+                      <sc-if value="{{ g.now }}" hint-placeholder-val="{{ false }}">
+                        <p style="margin:0; font-size:14px; line-height:1.6; color:#e8e0d6; text-wrap:pretty">{{ g.text }}</p>
+                        <div style="display:flex; flex-wrap:wrap; gap:10px">
+                          <sc-if value="{{ g.btn }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ g.onBtn }}" style=\""""+BTN+"""\">{{ g.btn }}</button></sc-if>
+                          <sc-if value="{{ g.alt }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ g.onAlt }}" style=\""""+SM+"""\">{{ g.alt }}</button></sc-if>
+                        </div>
+                      </sc-if>
+                    </li>
+                  </sc-for>
+                </ol>
+                </sc-if>
+                <p role="status" aria-live="polite" style="margin:0; """+MONO+"""font-size:13px; line-height:1.5; color:#c49b2f">{{ guideStatus }}</p>
+                <button type="button" aria-expanded="{{ gsWordsExp }}" aria-controls="gs-words" onClick="{{ onGsWords }}" style="align-self:flex-start; """+SM+"""">Words to know</button>
+                <sc-if value="{{ gsWords }}" hint-placeholder-val="{{ false }}">
+                <ul id="gs-words" style="margin:0; padding:0 0 0 20px; display:flex; flex-direction:column; gap:7px">
+                  <sc-for list="{{ gsWordList }}" as="w" hint-placeholder-count="6"><li style="font-size:14px; line-height:1.55; color:#b3a698">{{ w.text }}</li></sc-for>
+                </ul>
+                </sc-if>
+                <button type="button" onClick="{{ onGsHide }}" style="align-self:flex-start; """+SM+"""">{{ gsHideLabel }}</button>
+              </section>
+              </sc-if>
+              <sc-if value="{{ gsTucked }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ onGsShow }}" style="align-self:flex-start; """+BTN+"""">Show the get started guide</button></sc-if>
+"""
+rep(h,h+GUIDE)
+a='Season rules</h2>\n'
+rep(a,a+"""
+              <button type="button" onClick="{{ onGsShow }}" style="align-self:flex-start; """+BTN+"""">Open the get started guide</button>
+""")
+rep("['buildStatus','plannerStatus',","['guideStatus','buildStatus','plannerStatus',")
+rep("  playable(id, clip, who) {",r"""  // ---- get started ----
+  gsLoad() { if (!this._gs) { try { this._gs = JSON.parse(window.localStorage.getItem('deadground.start.' + this.state.myId) || '{}'); } catch (e) { this._gs = {}; } } return this._gs; }
+  gsSave(o) { const g = this.gsLoad(); if (!Object.keys(o).some(k => g[k] !== o[k])) return;
+    Object.assign(g, o); try { window.localStorage.setItem('deadground.start.' + this.state.myId, JSON.stringify(g)); } catch (e) {} }
+  // Odds the server will give this force: the same sum as the resolver preview.
+  gsOdds(alloc, def) {
+    const f = this.state.forces, atk = this.composition(alloc).effective * (1 + Math.min(Math.min(f.off, this.caps().officers) * 0.04, 0.24)) * (1 + this.power() * 0.02);
+    return atk > 0 ? Math.max(0.03, Math.min(0.96, atk / (atk + def))) : 0;
+  }
+  // The best next move for a small army: attack if it is a good bet, order armour if that makes it one, or wear them down first.
+  gsPlan() {
+    const s = this.state, caps = this.caps(), GOOD = 0.62, ai = new Set(this.rivals().filter(r => r.ai).map(r => r.name));
+    const near = this.adjacentToMe().filter(r => r.owner === 'neutral' || ai.has(r.owner)).sort((a, b) => a.def - b.def);
+    if (!near.length) return { kind:'none' };
+    const army = () => { const a = {}; let fuel = s.fuel;
+      UNITS.forEach(u => { let n = s.forces[u.key] || 0; if (!u.cv || u.key === 'msl' || !n) return; if (u.house === 'air' && this.headcount('air') > caps.air) return;
+        if (u.fuel) { n = Math.min(n, Math.floor(fuel / u.fuel)); fuel -= n * u.fuel; } if (n > 0) a[u.key] = n; }); return a; };
+    const have = army(), worth = r => r.cash + r.fuel * 10, odds = (r, a, siege) => this.gsOdds(a, r.def * (siege ? 0.5 : 1));
+    const good = near.filter(r => odds(r, have) >= GOOD).sort((a, b) => worth(b) - worth(a) || a.def - b.def)[0];
+    if (good) return { kind:'attack', mission:'assault', r:good, alloc:have, p:odds(good, have) };
+    const r = near[0], coming = {}; let bed = 0;
+    (s.queue || []).forEach(q => { if (q.kind === 'unit') { coming[q.key] = (coming[q.key] || 0) + q.n; const u = UNITS.find(x => x.key === q.key); if (u && u.house === 'vehicles') bed += q.n; } });
+    const plus = o => { const a = Object.assign({}, have); Object.keys(o).forEach(k => { a[k] = (a[k] || 0) + o[k]; }); return a; };
+    const later = plus(coming), wait = Object.keys(coming).length ? Math.max(...s.queue.filter(q => q.kind === 'unit').map(q => q.left)) : 0;
+    if (wait && (odds(r, later) >= GOOD || odds(r, later, true) >= GOOD)) return { kind:'wait', r, left:wait };
+    const keep = Math.max(1000, -this.economy().net * 5), unit = UNITS.find(u => u.key === 'apc');
+    const max = Math.max(0, Math.min(caps.vehicles - this.headcount('vehicles') - bed, Math.floor((s.money - keep) / this.price(unit.cost, 1))));
+    for (const siege of [false, true]) {
+      if (siege && odds(r, have, true) >= GOOD) return { kind:'attack', mission:'siege', r, alloc:have, p:odds(r, have, true) };
+      for (let n = 1; n <= max; n++) { const p = odds(r, plus({ apc:(coming.apc || 0) + n }), siege); if (p >= GOOD + 0.02) return { kind:'buy', r, n, p, now:odds(r, have, siege), siege, cost:this.price(unit.cost, n) }; }
+    }
+    if (max > 0 && !wait) { const p = odds(r, plus({ apc:max }), true); if (p > 0.5) return { kind:'buy', r, n:max, p, now:odds(r, have, true), siege:true, cost:this.price(unit.cost, max) }; }
+    return wait ? { kind:'wait', r, left:wait } : { kind:'save', r };
+  }
+  gsAttack(plan) {
+    this.run('launch', { mission:plan.mission, targetId:plan.r.id, alloc:plan.alloc }, 'guideStatus', () => { this.gsSave({ attacked:true }); if (this.snd) this.snd.order(plan.mission); });
+  }
+  gsMove(first) {
+    const s = this.state, plan = this.gsPlan(), pct = p => Math.round(p * 100) + '%', r = plan.r, who = r && (r.owner === 'neutral' ? 'Nobody owns it yet' : 'Gen. ' + r.owner + ' holds it');
+    const alone = this.mine().length === 1 ? ' It is safe to send everyone. Your last region can never be taken from you.' : '';
+    const self = { alt:'Set it up myself', onAlt:() => { if (r) this.setState({ targetId:r.id, mission:plan.mission || 'assault' }); this.goTab('planner'); } };
+    const pays = r && (r.cash ? ' It pays ' + fmt(r.cash) + ' a day.' : r.fuel ? ' It makes ' + r.fuel + ' fuel a day.' : ' It pays nothing, but it opens the way to more ground.');
+    if (plan.kind === 'attack' && plan.mission === 'assault') return { ...self, text:(first ? 'Your weakest neighbor worth taking is ' : 'Your best target right now is ') + r.name + '. ' + who + '.' + pays + ' Send your whole army and your odds are about ' + pct(plan.p) + '. The attack takes ' + this.clockWords(16) + '.' + alone,
+      btn:'Attack ' + r.name + ' now', onBtn:() => this.gsAttack(plan) };
+    if (plan.kind === 'attack') return { ...self, text:r.name + ' is your weakest neighbor, but it is too strong to take in one go. ' + who + '. Surround it first. A siege cuts its defenders almost in half. Your odds are about ' + pct(plan.p) + ', and it takes ' + this.clockWords(32) + '. After that, you attack and take it.' + alone,
+      btn:'Lay siege to ' + r.name + ' now', onBtn:() => this.gsAttack(plan) };
+    if (plan.kind === 'buy') return { text:'Your weakest neighbor is ' + r.name + (plan.siege ? '. It is too strong to take in one go, so you will surround it first, and your army is a little too small even for that. Order ' : ', and your army is a little too small for it. Order ') + plan.n + ' armoured vehicle' + (plan.n === 1 ? '' : 's') + ' first. That takes your odds from ' + pct(plan.now) + ' to about ' + pct(plan.p) + '. They are ready in ' + this.clockWords(6) + ', and then this step will have your attack ready to go.',
+      btn:'Order ' + plan.n + ' armoured vehicle' + (plan.n === 1 ? '' : 's') + ', ' + fmt(plan.cost), onBtn:() => this.run('order', { kind:'unit', item:'apc', n:plan.n }, 'guideStatus', () => { this.gsSave({ ordered:true }); if (this.snd) this.snd.ordered('apc'); }) };
+    if (plan.kind === 'wait') return { text:'Your new troops are on the way, about ' + this.clockWords(plan.left) + ' from now. You can close the game. When they arrive, come back here and your attack will be ready to go.' };
+    if (plan.kind === 'save') return { text:'Your army needs to grow before it can take ' + r.name + ', and money is tight. Let your income build for a day, then come back here. Do not put up any buildings you are not using, because each one costs you money every day.' };
+    return { text:'There is nobody next to you that you can attack right now. Check the World map.', btn:'Open the World map', onBtn:() => this.goTab('world') };
+  }
+  clockWords(turns) {
+    const m = turns * Number(this.props.turnMinutes ?? 30);
+    if (m < 60) return m + ' minutes';
+    const h = Math.round(m / 30) / 2; return h < 48 ? h + (h === 1 ? ' hour' : ' hours') : Math.round(h / 24) + ' days';
+  }
+  gsSpend() {
+    const s = this.state, u = UNITS.find(x => x.key === 'gren'), queued = (s.queue || []).filter(q => q.kind === 'unit').reduce((a, q) => { const x = UNITS.find(y => y.key === q.key); return a + (x && x.house === 'troops' ? q.n * x.size : 0); }, 0);
+    const keep = Math.max(1500, -this.economy().net * 6);
+    return Math.max(0, Math.min(15, Math.floor((this.caps().troops - this.headcount('troops') - queued) / u.size), Math.floor((s.money - keep) / this.price(u.cost, 1))));
+  }
+  gsVals() {
+    const s = this.state, g = this.gsLoad(), held = this.mine().length, log = s.log || [];
+    // Someone who already holds ground and never saw the guide does not need it.
+    if (!g.seen && !g.done) this.gsSave(held >= 2 || s.over ? { done:true } : { seen:true });
+    const fought = log.some(l => l.cat === 'battle'), op = (s.ops || [])[0];
+    if (op || fought) this.gsSave({ attacked:true });
+    if (fought) this.gsSave({ result:true });
+    if ((s.queue || []).some(q => q.kind === 'unit') || log.some(l => l.cat === 'ready')) this.gsSave({ ordered:true });
+    if (s.pushState === 'on' || (s.ntEmail && s.ntVerified)) this.gsSave({ link:true });
+    const won = held >= 2, e = this.economy(), list = [], n = this.gsSpend();
+    list.push({ name:'Launch your first attack', done:g.attacked || won, make:() => this.gsMove(true) });
+    list.push({ name:'Order more troops while you wait', done:g.ordered || g.skipTroops, make:() => n > 0
+      ? { text:'Your army is out fighting, so start building the next one. Grenadiers are a good buy early on because they are cheap and use no fuel. Keep some money back, because your army costs you money every day. Right now you make ' + fmt(e.gross) + ' a day and spend ' + fmt(e.up) + '.',
+          btn:'Order ' + n + ' grenadier squad' + (n === 1 ? '' : 's') + ', ' + fmt(this.price(120, n)), onBtn:() => this.run('order', { kind:'unit', item:'gren', n }, 'guideStatus', () => { this.gsSave({ ordered:true }); if (this.snd) this.snd.ordered('gren'); }), alt:'Skip this', onAlt:() => { this.gsSave({ skipTroops:true }); this.setState({ guideStatus:'Skipped.' }); } }
+      : { text:'You have no spare room or money for more troops right now, so hold on to what you have. You make ' + fmt(e.gross) + ' a day and spend ' + fmt(e.up) + '.', btn:'Got it', onBtn:() => { this.gsSave({ skipTroops:true }); this.setState({ guideStatus:'Done.' }); } } });
+    list.push({ name:'Make sure you can get back', done:g.link, make:() => ({ text:'There is no password in Dead Ground. Your private return link is the only way back to your army, so copy it and save it somewhere safe. You can also turn on alerts further down this page, under Notifications, so you know when your attack is over.',
+      btn:'Copy my return link', onBtn:() => { const done = ok => { this.gsSave({ link:true }); this.setState({ guideStatus: ok ? 'Your return link is copied. Paste it somewhere safe.' : 'Your link could not be copied here. Use the Return link and sign out button near the top of the page.' }); };
+        if (navigator.clipboard) navigator.clipboard.writeText(this.linkFor(s.name, s.key || s.resumeKey)).then(() => done(true), () => done(false)); else done(false); },
+      alt:'I already saved it', onAlt:() => { this.gsSave({ link:true }); this.setState({ guideStatus:'Good.' }); } }) });
+    list.push({ name:'Come back for the result', done:g.result || won, make:() => ({ text: op
+      ? 'Your attack on ' + op.targetName + ' is on its way. It will be over in about ' + this.clockWords(op.left) + this.readyAt(op.left).replace(' \u00b7 ready about ', ', around ') + '. You can close the game now, because the war keeps going without you. When you come back, press Hear your briefing on this page and your officer will tell you how it went.'
+      : 'Your attack is over. Press Hear your briefing on this page, or read the dispatches further down.', btn: op ? '' : 'Got it', onBtn:() => { this.gsSave({ result:true }); this.setState({ guideStatus:'' }); } }) });
+    list.push({ name:'Take your second region', done:won, make:() => { if (op) return { text:'Your attack on ' + op.targetName + ' is on its way, with about ' + this.clockWords(op.left) + ' to go. Come back when it is over.' }; const m = this.gsMove(false); return { ...m, text:(/( failed\.| came up short)/.test((log.find(l => l.cat === 'battle') || {}).text || '') ? 'Your last attack did not work, and that is normal. It often leaves them weaker, so go again. ' : 'Good work. Keep the pressure on. ') + m.text }; } });
+    const cur = list.findIndex(x => !x.done), all = cur < 0;
+    const steps = list.map((x, i) => { const now = i === cur, d = now ? x.make() : {};
+      return { btn:'', alt:'', text:'', onBtn:() => {}, onAlt:() => {}, ...d, now, title:'Step ' + (i + 1) + (x.done ? ', done: ' : now ? ', do this now: ' : ', later: ') + x.name,
+        color: now ? '#e8e0d6' : '#8f8375', style:'display:flex; flex-direction:column; gap:10px; padding:' + (now ? '14px 16px; border:1px solid #3b5670; background:#0f1620' : '2px 0') }; });
+    const show = (!g.done || g.reopen) && !g.hidden && !s.over;
+    return { gsShow:show, gsTucked:!g.done && !!g.hidden && !s.over, gsOpen:!all, gsSteps:steps, guideStatus: all ? '' : s.guideStatus || '', _gsQuiet:show && !g.attacked,
+      gsIntro: all ? 'That is the whole game. Attack, build, come back. You hold ' + held + ' regions now, and new ground is soft for the first day, so check in tomorrow. From here, take ground that pays money, make a pact on the Alliance page so you are not fighting alone, and listen to your briefing every time you come back.'
+        : 'Welcome, General. You have one region and a small army. The goal is to take more regions and hold on to them until the season ends. This is a slow war on a real clock, so orders take hours. Give a few orders, close the game, and come back later. A few minutes a visit is plenty, and nobody can knock you out of the war.',
+      gsWords:!!s.gsWords, gsWordsExp:s.gsWords ? 'true' : 'false', onGsWords:() => this.setState({ gsWords:!this.state.gsWords }),
+      gsWordList:['Region: a piece of ground on the map. There are 24, and most of them pay you money or fuel every day.', 'Combat value, or CV: how strong an army is. More is better, and it helps to mix soldiers and vehicles.', 'Garrison: the defenders dug in at a region. You have to beat them to take it.',
+        'Assault: the only attack that takes ground. A siege wears the garrison down first. A raid grabs money and leaves.', 'Turn: half an hour of real time. A day in the game is a real day.', 'Upkeep: what your army and buildings cost you every day, even when they sit still.', 'Power level, or PL: your experience. It goes up as you fight, and it unlocks spies and other secret missions.'].map(text => ({ text })),
+      gsHideLabel: all || g.done ? 'Close this guide' : 'Hide this guide',
+      onGsHide:() => { this.gsSave(all || g.done ? { done:true, reopen:false } : { hidden:true }); this.setState({ guideStatus:'' }); },
+      onGsShow:() => { this.gsSave({ hidden:false, reopen:true }); this.goTab('situation'); } };
+  }
+  playable(id, clip, who) {""")
+rep("      ...this.soundVals(),\n","      ...this.soundVals(), ...this.gsVals(),\n")
+# keep the advice cards out of a newcomer's way until the first attack
+rep("        return out.slice(0,5);\n","        return (this.gsVals()._gsQuiet ? out.filter(a => a.tag === 'Dead ground') : out).slice(0,5);\n")
 TEST='--test' in sys.argv
 if TEST:
     rep("  async api(action, body) {\n","  async api(action, body) {\n    if (window.DG_TEST) return window.DG_TEST.api(action, body || {});\n")
