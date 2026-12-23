@@ -5,7 +5,7 @@
   const AI = [['g2','Adeyemi'],['g3','Lindqvist'],['g4','Vashenko'],['g5','Kaur'],['g6','Ishikawa'],['g7','Brandt'],['g8','Moreau'],['g9','Okafor']];
   const NAME = Object.fromEntries(AI), clone = x => JSON.parse(JSON.stringify(x));
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  const STORE = 'deadground.soundtest3';
+  const STORE = 'deadground.soundtest4';
   const start = () => ({ turn:2137, day:45, id:100, mid:10, money:60000, fuel:2400, wins:0, regions:clone(REGIONS), warn:['pacific_marches'], ops:[], exps:[], log:[], msgs:[], closed:false, human:true,
     forces:{ inf:60, gren:40, snip:10, sf:6, off:6, apc:10, tank:10, drone:4, heli:4, fjet:3, bomb:1, msl:3 },
     buildings:{ barracks:2, hangar:1, motorpool:1, hq:1, depot:4, synth:1, radio:1, flak:1, silo:1 } });
@@ -35,7 +35,9 @@
     Object.keys(localStorage).filter(x => /^deadground\.(seen|start)/.test(x)).forEach(x => localStorage.removeItem(x)); save();
   }
   window.DG_NEWCOMER = newcomer;
-  if (!w || !w.regions) { try { Object.keys(localStorage).filter(k => /^deadground\.(seen|start)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {} fill(); sample = true; }
+  if (!w || !w.regions) { try { Object.keys(localStorage).filter(k => /^deadground\.(seen|start)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+    let old = false; try { old = localStorage.getItem('deadground.testold') === '1'; localStorage.removeItem('deadground.testold'); } catch (e) {}
+    if (old) { fill(); sample = true; } else newcomer('ashlands'); }
   const mine = r => r.owner === 'me';
   const officer = (by, label) => w.taken.push({ id:'t' + (++w.id), label:label || 'One of your officers', by, ransom:2400, day:w.day });
   if (!w.taken) { w.taken = []; w.prisoners = []; w.spied = {}; w.runs = {}; officer('g6', 'Colonel Reyes'); save(); }
@@ -155,8 +157,8 @@
     p.style.cssText = 'background:#10202c;color:#e8e0d6;padding:16px 20px;border-bottom:2px solid #5f9fe8;font:14px/1.55 sans-serif';
     const el = (t, txt, parent) => { const e = document.createElement(t); if (txt) e.textContent = txt; (parent || p).appendChild(e); return e; };
     const btn = (label, fn, parent) => { const b = el('button', label, parent); b.type = 'button'; b.style.cssText = 'margin:4px 8px 4px 0;padding:9px 13px;font:13px sans-serif;background:#1f2a38;color:#cfe3fb;border:1px solid #5f9fe8;cursor:pointer'; b.onclick = fn; return b; };
-    const h = el('h2', 'Sound test controls'); h.id = 'st-h'; h.style.cssText = 'font-size:17px;margin:0 0 6px';
-    el('p', 'This is a practice world. Nothing here touches World 1 or your real army. Press a button to make something happen, and the game reacts within about two seconds.').style.margin = '0 0 8px';
+    const h = el('h2', 'Test controls'); h.id = 'st-h'; h.style.cssText = 'font-size:17px;margin:0 0 6px';
+    el('p', 'This is a practice world, and it starts you off as a brand new player. Nothing here touches World 1 or your real army. Press a button to make something happen, and the game reacts within about two seconds.').style.margin = '0 0 8px';
     const ul = el('ul'); ul.style.cssText = 'list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap';
     const st = document.createElement('p'); st.setAttribute('role', 'status'); st.style.cssText = 'margin:8px 0 0;min-height:21px;color:#c49b2f';
     Object.keys(SCENES).forEach(k => btn(SCENES[k][0], () => { SCENES[k][1](); save(); st.textContent = ''; setTimeout(() => { st.textContent = k === 'quiet' ? 'News cleared.' : 'Done.'; if (k === 'quiet') location.reload(); }, 50); }, el('li', '', ul)));
@@ -164,6 +166,7 @@
     btn('Start the practice world over', () => { localStorage.removeItem(STORE); Object.keys(localStorage).filter(k => /^deadground\.(seen|start)/.test(k)).forEach(k => localStorage.removeItem(k)); location.reload(); }, el('li', '', ul));
     btn('Be a brand new player, easy start', () => { newcomer('ashlands'); location.reload(); }, el('li', '', ul));
     btn('Be a brand new player, hard start', () => { newcomer('siberian_waste'); location.reload(); }, el('li', '', ul));
+    btn('Be an established general with a busy day', () => { localStorage.setItem('deadground.testold', '1'); localStorage.removeItem(STORE); location.reload(); }, el('li', '', ul));
     btn('Skip ahead one day', () => { w.turn += 48; w.day += 1; if (w.fresh) { const inc = w.regions.filter(mine).reduce((a, r) => a + r.cash, 0); w.money = Math.max(0, w.money + inc - 500); w.pts = (w.pts || 0) + 9; } save(); location.reload(); }, el('li', '', ul));
     p.appendChild(st);
     document.body.insertBefore(p, document.body.firstChild);
