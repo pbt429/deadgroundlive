@@ -198,6 +198,9 @@ rep(WB,"""        <div style="border:1px solid #3b5670; background:#111a24; padd
         </div>
 
 """+WB)
+# opening treasury, matches the server
+rep("this.props.startingMoney ?? 8000","this.props.startingMoney ?? 10000",2)
+rep("&quot;startingMoney&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:8000","&quot;startingMoney&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:10000")
 GUIDE="""
               <sc-if value="{{ gsShow }}" hint-placeholder-val="{{ false }}">
               <section aria-labelledby="gs-h" style="border:1px solid #3b5670; border-left:3px solid #8fbdf0; background:#111a24; padding:18px 20px; display:flex; flex-direction:column; gap:14px">

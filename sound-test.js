@@ -26,7 +26,7 @@
   const HOMES = ['ashlands','iron_marches','maghreb_line','equatorial_green','siberian_waste','monsoon_arch','andine_shelf','southern_cone'];
   const WILD = { northern_reach:170, gulf_corridor:150, verdant_basin:1500, atlantic_rim:480, boreal_watch:1100, tessarine_plain:1750, the_meridian:820, anatolian_gate:1800, sand_sea:2500, sahel_dust:650, cape_reserve:1250, steppe_khanate:2350, han_basin:3400, indus_delta:1030, pacific_marches:1900, southern_continent:920 };
   function newcomer(home) {
-    w = start(); let k = 0; w.fresh = true; w.turn = 48 * 8 + 3; w.day = 9; w.money = 8000; w.fuel = 200; w.warn = [];
+    w = start(); let k = 0; w.fresh = true; w.turn = 48 * 8 + 3; w.day = 9; w.money = 10000; w.fuel = 200; w.warn = [];
     w.taken = []; w.prisoners = []; w.spied = {}; w.runs = {};
     w.forces = { inf:72, gren:12, snip:2, sf:0, off:2, apc:5, tank:0, drone:0, heli:0, fjet:0, bomb:0, msl:0 };
     w.buildings = { barracks:1, hangar:0, motorpool:1, hq:1, depot:0, synth:0, radio:0, flak:0, silo:0 };
