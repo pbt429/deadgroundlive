@@ -169,7 +169,7 @@
     if (!steps.length) return;
     const c = ctx(); if (!c) return;
     if (c.state !== 'running') { waiting = { steps, at:Date.now() }; return; }
-    if (!wait) { stopVoice(); if (call && call.order) stopCall(); queue.unshift({ steps, order:true, cue, cueAt:1 }); if (call) { if (!call.cue) queue.push({ steps:call.steps, order:false }); stopCall(); } }
+    if (!wait) { stopVoice(); if (call && call.order) stopCall(); queue.unshift({ steps, order:true, cue, cueAt:Math.min(1, steps.length - 1) }); if (call) { if (!call.cue) queue.push({ steps:call.steps, order:false }); stopCall(); } }
     else queue.push({ steps, order:false });
     nextCall();
   }
@@ -235,12 +235,21 @@
     geigerLevel: tier => tier >= 2 ? 'high' : tier === 1 ? 'medium' : 'low',
     geiger: level => fx('geiger_' + level),
     expedition: level => callOut([['voice', 'officer_expedition_start'], ['fx', 'geiger_' + level]]),
-    // Covert work: the start line, a breath, then how it went. Resolves when the result is being spoken.
+    // Covert work, prisoners, demolition, cleanup and pacts: the start line, a breath, then how it went. Resolves when the result is being spoken.
     mission(op, status) {
-      const spy = ['spy','interrogate','ransom','payRansom'].indexOf(op) >= 0, won = spy || / succeeded\./.test(status);
-      if (!spy && !won && !/ was compromised\./.test(status)) return Promise.resolve();
-      const steps = [['voice', 'intel_' + op + '_start', 1.4], ['voice', 'intel_' + op + (won ? '_won' : '_lost'), 0.3]];
-      if (!won) steps.push(['voice', /did not come back/.test(status) ? 'intel_team_lost' : 'intel_team_out']);
+      const covert = ['sabotage','disrupt','rescue','kidnap'].indexOf(op) >= 0, line = (k, gap) => ['voice', 'intel_' + op + '_' + k, gap];
+      let steps;
+      if (covert) {
+        const won = / succeeded\./.test(status);
+        if (!won && !/ was compromised\./.test(status)) return Promise.resolve();
+        steps = [line('start', 1.4), line(won ? 'won' : 'lost', 0.3)];
+        if (!won) steps.push(['voice', /did not come back/.test(status) ? 'intel_team_lost' : 'intel_team_out']);
+      } else if (op === 'invite') {
+        // A real player answers later, and signing an offer already made to you needs no opening line.
+        steps = /^Offer sent/.test(status) ? [line('sent')] : /^Pact signed/.test(status) ? [line('won')]
+          : / has signed\./.test(status) ? [line('start', 1.4), line('won')] : / declined\./.test(status) ? [line('start', 1.4), line('lost')] : null;
+        if (!steps) return Promise.resolve();
+      } else steps = [line('start', 1.4), line('won')];
       if (!prefs.voiceOn || !ctx() || ac.state !== 'running') { callOut(steps); return Promise.resolve(); }
       return new Promise(go => { const t = setTimeout(go, 8000); callOut(steps, false, () => { clearTimeout(t); go(); }); });
     },

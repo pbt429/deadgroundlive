@@ -1,0 +1,13 @@
+s=open('/home/claude/drive3.py').read()
+i=s.index("  go(bt('Insert spy')"); j=s.index("finally:")
+s=s[:i]+"""  T=lambda n:g.get_by_role('button',name=n,exact=True)
+  go(bt('Insert spy').first,'spy'); go(bt('Task detachment, Sabotage'),'sab'); go(bt('Task detachment, Sabotage'),'sab2')
+  tab('Procurement'); go(bt('Demolish one barracks'),'demolish')
+  tab('Dead ground'); go(bt('Seal it'),'seal'); T('Contamination heading for us').click(); time.sleep(6); print(L()); print('warned again',bt('Seal it').count())
+  tab('Alliance'); go(bt('Propose a pact').first,'pact1'); go(bt('Propose a pact').first,'pact2'); print([x for x in body.locator('button').all_inner_texts()])
+  go(bt('Break').first,'break'); print('refuses',bt('Refuses to talk').count())
+  print('human offer',g.evaluate("(async()=>{const S=window.DGSound;await S.mission('invite','Offer sent to Gen. X. The pact is signed when they accept.');return 1})()")); time.sleep(3); print(L())
+  g.evaluate("window.DGSound.mission('invite','Pact signed with Gen. X.')"); time.sleep(4); print(L())
+  g.reload(); g.wait_for_selector('#st-panel'); time.sleep(1); print('ERR',errs)
+"""+s[j:]
+exec(s)

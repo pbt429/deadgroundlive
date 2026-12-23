@@ -35,7 +35,7 @@
     empty:['Expedition finds nothing', () => add('Expedition debrief, Southern Cone: nothing worth carrying out. Team is home and clean. Odds were 60%.', 'info', 'expedition')],
     lostexp:['Expedition is lost', () => add('Expedition debrief, Cape Reserve: nothing worth carrying out. The team did not come back. Contamination, or something else out there. Odds were 40%.', 'bad', 'expedition')],
     broke:['Treasury runs dry', () => add('Treasury empty. 3 element(s) sold for scrap to cover upkeep.', 'bad', 'treasury')],
-    wind:['Contamination heading for us', () => add('Wind shift reported over Pacific Marches, which is yours. Contamination expected by the end of tomorrow.', 'bad', 'ground')],
+    wind:['Contamination heading for us', () => { if (w.warn.indexOf('pacific_marches') < 0) w.warn.push('pacific_marches'); add('Wind shift reported over Pacific Marches, which is yours. Contamination expected by the end of tomorrow.', 'bad', 'ground'); }],
     dead:['Region lost to the dead ground', () => add('Field report, Cape Reserve: The furnaces at Cape Reserve went cold at dawn. You have lost it. It is dead ground now, and a site your special forces can search.', 'bad', 'ground')],
     taken:['Officer captured', () => { add('Gen. Ishikawa\u2019s special forces lifted one of your officers out of headquarters overnight \u2014 a colonel. Demand: $2,400.', 'bad', 'attacked'); officer('g6', 'A colonel'); }],
     half:['Halfway report', () => add('Halfway point. Day 60 of 120. Most ground held: 1. Gen. Flavius Silva, 5 regions. You are in 1st place with 5 regions, out in front.', 'info')],
@@ -74,7 +74,7 @@
       resolve();
       if (action === 'state') return clone({ turn:w.turn, day:w.day, turnsPerDay:48, seasonDays:120, turnMinutes:30, closed:false, worldNo:0,
         startedAt:new Date(Date.now() - (w.turn - 1) * 1800000 - 600000).toISOString(),
-        me:{ id:'me', name:'Flavius Silva', seat:1, money:w.money, fuel:w.fuel, points:260, spent:0, forces:w.forces, buildings:w.buildings, queue:w.queue || [], ops:w.ops, exps:w.exps, prisoners:w.prisoners, taken:w.taken, spied:w.spied, allies:[], broken:[], offers:[] },
+        me:{ id:'me', name:'Flavius Silva', seat:1, money:w.money, fuel:w.fuel, points:260, spent:0, forces:w.forces, buildings:w.buildings, queue:w.queue || [], ops:w.ops, exps:w.exps, prisoners:w.prisoners, taken:w.taken, spied:w.spied, allies:w.allies || [], broken:w.broken || [], offers:[] },
         regions:w.regions, spreadWarn:w.warn, nextSpread:50,
         generals:[{ id:'me', seat:1, name:'Flavius Silva', ai:false }, ...AI.map(([id, name], i) => ({ id, seat:i + 2, name, ai:true, temper:'Practice opponent.' }))].map(g => ({ ...g, regions:w.regions.filter(r => r.owner === g.id).length, score:200 })),
         dispatches:w.log.slice(0, 120), messages:w.msgs.slice(0, 60) });
@@ -97,6 +97,14 @@
       if (action === 'payRansom') { const a = w.taken.find(x => x.id === b.id); if (!a) fail('No such officer in enemy hands.'); w.taken = w.taken.filter(x => x !== a); save(); return { status:'Ransom of $2,400 paid. ' + a.label + ' is back and seated.' }; }
       if (action === 'ransom' || action === 'interrogate') { const a = w.prisoners.find(x => x.id === b.id); if (!a) fail('No such prisoner.'); w.prisoners = w.prisoners.filter(x => x !== a);
         if (action === 'interrogate') w.spied[a.from] = true; save(); return { status: action === 'ransom' ? 'Ransom of $2,750 collected. Prisoner released.' : 'Interrogated. +4 power points.' }; }
+      if (action === 'demolish') { if (!(w.buildings[b.item] > 0)) fail('Nothing to demolish.'); w.buildings[b.item]--; save(); return { status:LABEL[b.item] + ' demolished, in the practice world only.' }; }
+      if (action === 'decon') { const r = w.regions.find(x => x.id === b.regionId); w.warn = w.warn.filter(x => x !== b.regionId); save(); return { status:r.name + ' is clean. In the practice world it costs nothing.' }; }
+      // Pact offers take turns: the first signs, the next declines.
+      if (action === 'invite') { const al = w.allies = w.allies || [], g = 'Gen. ' + NAME[b.target];
+        if (al.length >= 3) fail('A bloc holds four generals at most.'); if (al.indexOf(b.target) >= 0) fail('Already allied.'); if ((w.broken || []).indexOf(b.target) >= 0) fail(g + ' will not sit down with you again this season.');
+        w.runs.pact = (w.runs.pact || 0) + 1; const yes = w.runs.pact % 2 === 1; if (yes) al.push(b.target); save();
+        return { status:g + (yes ? ' has signed. Shared intelligence, mutual defence and pooled fuel are in effect.' : ' declined.') }; }
+      if (action === 'breakPact') { w.allies = (w.allies || []).filter(x => x !== b.target); (w.broken = w.broken || []).push(b.target); save(); return { status:'Pact with Gen. ' + NAME[b.target] + ' broken. In the real game this costs 30% of your power points.' }; }
       if (action === 'buyFuel') return { status:b.n + ' fuel ordered, in the practice world only.' };
       if (action === 'launch') {
         const r = w.regions.find(x => x.id === b.targetId), a = {}; let n = 0;

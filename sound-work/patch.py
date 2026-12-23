@@ -80,6 +80,8 @@ rep("this.run('spy', { target:this.idOf[name] }, 'intelStatus');","this.run('spy
 rep("this.run('covert', { op:id, target:mark }, 'intelStatus');","this.run('covert', { op:id, target:mark }, 'intelStatus', null, t => this.snd && this.snd.mission(id, t));")
 for a,x in (('payRansom','t'),('ransom','p'),('interrogate','p')):
     rep("this.run('%s', { id:%s.id }, 'intelStatus')"%(a,x),"this.run('%s', { id:%s.id }, 'intelStatus', null, m => this.snd && this.snd.mission('%s', m))"%(a,x,a))
+for a,x,st in (('decon','{ regionId:id }','deadStatus'),('demolish','{ item:key }','buildStatus'),('invite','{ target:this.idOf[name] }','blocStatus'),('breakPact','{ target:this.idOf[name] }','blocStatus')):
+    rep("this.run('%s', %s, '%s');"%(a,x,st),"this.run('%s', %s, '%s', null, m => this.snd && this.snd.mission('%s', m));"%(a,x,st,a))
 rep("launchExpedition(id) { this.run('expedition', { siteId:id }, 'deadStatus'); }","""launchExpedition(id) {
     const r = this.state.regions.find(x => x.id === id);
     this.run('expedition', { siteId:id }, 'deadStatus', () => this.snd && r && this.snd.expedition(this.snd.geigerLevel(this.siteTier(r))));
