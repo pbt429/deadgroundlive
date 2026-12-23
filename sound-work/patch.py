@@ -191,6 +191,13 @@ a=t.index('              <sc-if value="{{ showOpening }}"'); b=t.index('        
 t=t[:a]+t[b:]
 a=t.index("      showOpening: this.day() <= 7"); b=t.index("      hasPending: pendingCount > 0,")
 t=t[:a]+t[b:]
+WB='        <button type="button" sc-camel-on-click="{{ onEnterConsole }}"'
+rep(WB,"""        <div style="border:1px solid #3b5670; background:#111a24; padding:18px 22px; display:flex; flex-direction:column; gap:8px">
+          <h2 style="margin:0; """+HEAD+"""; color:#8fbdf0">New here? Start with the steps</h2>
+          <p style="margin:0; font-size:14px; line-height:1.6; color:#e8e0d6; text-wrap:pretty">When you open the console, look for Get started at the top of the page. It gives you a short set of steps every day for your first five days, no matter when in the season you join. You can also read all five days any time on the Season rules page.</p>
+        </div>
+
+"""+WB)
 GUIDE="""
               <sc-if value="{{ gsShow }}" hint-placeholder-val="{{ false }}">
               <section aria-labelledby="gs-h" style="border:1px solid #3b5670; border-left:3px solid #8fbdf0; background:#111a24; padding:18px 20px; display:flex; flex-direction:column; gap:14px">
@@ -470,7 +477,7 @@ rep("  playable(id, clip, who) {",r"""  // ---- get started ----
     return { gsShow:show, gsTucked:live && !show, gsOpen:!all, gsSteps:steps, guideStatus:s.guideStatus || '', _gsQuiet:show && day === 1 && !g.attacked,
       gsTitle:'Get started, day ' + day + ' of 5: ' + book[day - 1].title, gsShowLabel:'Show my day ' + day + ' instructions', gsHideLabel:'Hide these instructions',
       gsIntro: all ? 'That is everything for day ' + day + '. ' + (day < 5 ? 'Come back tomorrow for your day ' + (day + 1) + ' instructions. You can keep playing in the meantime.' : 'You know how to play now, so this is the last set. Hear your briefing, attack, build, and come back tomorrow. Good luck, General.') + ' All five days are in Season rules if you ever want to read them again.'
-        : day === 1 ? 'Welcome, General. You have one region and a small army. The goal is to take more regions and hold on to them until the season ends. This is a slow war on a real clock, so orders take hours. Give a few orders, close the game, and come back later. A few minutes a visit is plenty, and nobody can knock you out of the war. These steps will get you through day 1. For your first five days, you get a new set right here every day.'
+        : day === 1 ? 'Welcome, General. You have one region and a small army. The goal is to take more regions and hold on to them until the season ends. This is a slow war on a real clock, so orders take hours. Give a few orders, close the game, and come back later. A few minutes a visit is plenty, and nobody can knock you out of the war. These steps will get you through day 1. For your first five days, you get a new set right here every day. You can also read all five days any time on the Season rules page.'
         : book[day - 1].why + (day === 5 ? ' This is your last set of instructions.' : ''),
       gsWords:!!s.gsWords, gsWordsExp:s.gsWords ? 'true' : 'false', onGsWords:() => this.setState({ gsWords:!this.state.gsWords }),
       gsWordList:['Region: a piece of ground on the map. There are 24, and most of them pay you money or fuel every day.', 'Combat value, or CV: how strong an army is. More is better, and it helps to mix soldiers and vehicles.', 'Garrison: the defenders dug in at a region. You have to beat them to take it.',
