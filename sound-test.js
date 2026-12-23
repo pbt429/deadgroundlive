@@ -5,7 +5,7 @@
   const AI = [['g2','Adeyemi'],['g3','Lindqvist'],['g4','Vashenko'],['g5','Kaur'],['g6','Ishikawa'],['g7','Brandt'],['g8','Moreau'],['g9','Okafor']];
   const NAME = Object.fromEntries(AI), clone = x => JSON.parse(JSON.stringify(x));
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  const STORE = 'deadground.soundtest';
+  const STORE = 'deadground.soundtest2';
   const start = () => ({ turn:2137, day:45, id:100, mid:10, money:60000, fuel:2400, wins:0, regions:clone(REGIONS), warn:['pacific_marches'], ops:[], exps:[], log:[], msgs:[], closed:false, human:true,
     forces:{ inf:60, gren:40, snip:10, sf:6, off:6, apc:10, tank:10, drone:4, heli:4, fjet:3, bomb:1, msl:3 },
     buildings:{ barracks:2, hangar:1, motorpool:1, hq:1, depot:4, synth:1, radio:1, flak:1, silo:1 } });
@@ -21,7 +21,8 @@
     add('You took command of seat 1. This is the practice world for the sound test.', 'info');
     save();
   }
-  if (!w || !w.regions) fill();
+  let sample = false;
+  if (!w || !w.regions) { try { Object.keys(localStorage).filter(k => /^deadground\.seen/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {} fill(); sample = true; }
   const mine = r => r.owner === 'me';
   const officer = (by, label) => w.taken.push({ id:'t' + (++w.id), label:label || 'One of your officers', by, ransom:2400, day:w.day });
   if (!w.taken) { w.taken = []; w.prisoners = []; w.spied = {}; w.runs = {}; officer('g6', 'Colonel Reyes'); save(); }
@@ -49,6 +50,16 @@
     quiet:['Quiet night, clears the news', () => { w.log.forEach(l => { l.turn = Math.min(l.turn, w.turn - 60); }); w.quiet = true; }],
     over:['Season ends', () => add('Season closed. Rankings published, holdings wiped.', 'info', 'season')]
   };
+  // A busy day to start with, so the briefing has something to say.
+  if (sample) {
+    const own = (id, who) => { w.regions.find(r => r.id === id).owner = who; };
+    own('iron_marches', 'me'); own('the_meridian', 'me'); own('gulf_corridor', 'g5');
+    add('Assault on Iron Marches succeeded. Region taken, 310 CV detached as garrison. Loot $1,900. Losses 6 infantry.', 'good', 'battle');
+    SCENES.prisoner[1](); SCENES.lost[1](); SCENES.held[1](); SCENES.wind[1]();
+    add('Assault on The Meridian succeeded. Region taken, 220 CV detached as garrison. Loot $1,100. Losses 3 infantry.', 'good', 'battle');
+    add('Gen. Ishikawa\u2019s special forces lifted one of your officers out of headquarters overnight \u2014 a colonel. Demand: $2,400.', 'bad', 'attacked');
+    SCENES.direct[1](); save();
+  }
   function resolve() {
     const now = Date.now(); let any = false;
     w.ops = w.ops.filter(o => { if (o.done > now) return true; any = true;

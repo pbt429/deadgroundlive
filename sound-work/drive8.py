@@ -1,0 +1,10 @@
+s=open('/home/claude/drive7.py').read()
+i=s.index("  brief('fresh')"); j=s.index("  g.evaluate(\"\"\"()=>{window.DG_FAKE")
+s=s[:i]+"""  t=time.time(); T('Hear your briefing').click(); time.sleep(.8); print(L(),sec())
+  T('Hear your briefing').wait_for(timeout=60000); print('ran %.0fs'%(time.time()-t))
+  T('Show sound settings').click(); time.sleep(.3); g.get_by_role('checkbox',name='Voices').uncheck(); time.sleep(.5); print('muted:',sec()); g.get_by_role('checkbox',name='Voices').check(); time.sleep(3); L()
+  press('We lost ground'); brief('again')
+  T('Quiet night, clears the news').click(); time.sleep(2); g.wait_for_selector('#st-panel'); time.sleep(1); g.keyboard.press('Tab'); brief('quiet')
+  T('Start the practice world over').click(); time.sleep(2); g.wait_for_selector('#st-panel'); time.sleep(1); g.keyboard.press('Tab'); brief('restart')
+"""+s[j:]
+exec(s)

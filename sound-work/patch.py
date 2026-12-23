@@ -17,15 +17,8 @@ HEAD=MONO+"font-size:11px; letter-spacing:0.14em; text-transform:uppercase"
 rep(h,h+'''
               <section aria-labelledby="brief-h" style="border:1px solid #4a3c2e; border-left:3px solid #c49b2f; background:#1a1511; padding:18px 20px; display:flex; flex-direction:column; gap:12px">
                 <h3 id="brief-h" style="margin:0; '''+HEAD+'''; color:#c49b2f">Officer\u2019s briefing</h3>
-                <sc-if value="{{ hasSound }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ onBrief }}" style="align-self:flex-start; '''+BTN+'''">{{ briefLabel }}</button></sc-if>
-                <sc-if value="{{ hasBrief }}" hint-placeholder-val="{{ true }}">
-                <ul style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:7px">
-                  <sc-for list="{{ briefItems }}" as="b" hint-placeholder-count="3">
-                    <li style="font-size:14px; line-height:1.55; color:#e8e0d6; text-wrap:pretty">{{ b.text }}</li>
-                  </sc-for>
-                </ul>
-                </sc-if>
-                <sc-if value="{{ noBrief }}" hint-placeholder-val="{{ false }}"><p style="margin:0; font-size:14px; line-height:1.55; color:#b3a698">Nothing urgent. The rest is in your dispatches.</p></sc-if>
+                <sc-if value="{{ canBrief }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ onBrief }}" style="align-self:flex-start; '''+BTN+'''">{{ briefLabel }}</button></sc-if>
+                <sc-if value="{{ briefMuted }}" hint-placeholder-val="{{ false }}"><p style="margin:0; font-size:14px; line-height:1.55; color:#b3a698">Voices are off. Turn them on in the sound settings to hear your briefing.</p></sc-if>
                 <sc-if value="{{ hasDirect }}" hint-placeholder-val="{{ false }}">
                 <h4 style="margin:4px 0 0; '''+HEAD+'''; color:#9a8d7f">Direct messages from real players</h4>
                 <ul style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px">
@@ -118,13 +111,13 @@ rep("  messageAlert(m) {\n    return;\n","  messageAlert(m) {\n    if (this.snd)
 rep("    this._seenLog = this.state.log;\n    this._wake","    this._seenLog = this.state.log;\n    if (this.snd) this._sndOff = this.snd.onChange(() => this.setState({ sndTick:(this.state.sndTick || 0) + 1 }));\n    this._wake")
 rep("componentWillUnmount() { ","componentWillUnmount() { if (this._sndOff) this._sndOff(); ")
 rep("  // ---- alerts ----\n","""  // ---- sound ----
-  // The short version of the dispatches: the last day, plus anything since the last visit. Ground, prisoners and what needs a decision.
+  // The short version of the dispatches, spoken only: the last day, plus anything since the last visit. Ground, prisoners and what needs a decision.
   briefing() {
     const s = this.state, since = s.turn - this.tpd(), fresh = new Set((this._news || []).map(l => l.id));
     const news = (s.log || []).filter(l => l.turn >= since || fresh.has(l.id)).slice().reverse();
     const idOf = n => { const r = (s.regions || []).find(x => x.name === n); return r ? r.id : null; };
     const named = t => (s.regions || []).find(r => t.indexOf(r.name) >= 0);
-    const ground = {}, held = [], warn = [], takers = [], out = [], clips = [];
+    const ground = {}, held = [], warn = [], takers = [], clips = [];
     let caught = 0, broke = false, half = false, over = false;
     news.forEach(l => { const t = l.text; let m;
       if (l.kind === 'radio') return;
@@ -141,24 +134,24 @@ rep("  // ---- alerts ----\n","""  // ---- sound ----
     const say = (clip, names) => { clips.push(clip); (names || []).slice(0, 4).forEach(n => { const id = idOf(n); if (id) clips.push('region_' + id); }); if ((names || []).length > 4) clips.push('brief_more'); };
     const of = how => Object.keys(ground).filter(n => ground[n].how === how).reverse();
     const lost = of('lost'), dead = of('dead'), gained = of('gained');
-    if (over) { out.push('The season is closed.'); say('officer_season_over'); }
-    if (lost.length) { out.push('Ground lost: ' + lost.map(n => n + ' to ' + ground[n].by).join(', ') + '.'); say('brief_lost', lost); }
-    if (dead.length) { out.push('Lost to the dead ground: ' + dead.join(', ') + '.'); say('brief_dead', dead); }
-    if (gained.length) { out.push('Ground gained: ' + gained.join(', ') + '.'); say('brief_gained', gained); }
-    if (held.length) { out.push('Attacks we held off: ' + held.join(', ') + '.'); say('officer_held'); }
+    if (over) { say('officer_season_over'); }
+    if (lost.length) { say('brief_lost', lost); }
+    if (dead.length) { say('brief_dead', dead); }
+    if (gained.length) { say('brief_gained', gained); }
+    if (held.length) { say('officer_held'); }
     // Only while there is still something to do about it.
     const mine = Math.min(takers.length, (s.taken || []).length), got = Math.min(caught, (s.prisoners || []).length);
-    if (mine) { out.push((mine === 1 ? 'One of our officers has been taken by ' : mine + ' of our officers have been taken, by ') + Array.from(new Set(takers.slice(-mine))).join(' and ') + '. See Intelligence.'); say(mine === 1 ? 'officer_officer_taken' : 'brief_takens'); }
-    if (got) { out.push(got === 1 ? 'We captured an enemy officer. See Intelligence.' : 'We captured ' + got + ' enemy officers. See Intelligence.'); say(got === 1 ? 'brief_caught' : 'brief_caughts'); }
-    if (broke) { out.push('The treasury ran dry and equipment was sold.'); say('officer_treasury_empty'); }
-    if (warn.length) { out.push('Contamination warning: ' + warn.join(', ') + '. See Dead ground.'); say('brief_contam', warn); }
-    if (half) { out.push('The halfway report is in your dispatches.'); say('officer_halfway'); }
+    if (mine) { say(mine === 1 ? 'officer_officer_taken' : 'brief_takens'); }
+    if (got) { say(got === 1 ? 'brief_caught' : 'brief_caughts'); }
+    if (broke) { say('officer_treasury_empty'); }
+    if (warn.length) { say('brief_contam', warn); }
+    if (half) { say('officer_halfway'); }
     const cut = Date.now() - 3 * 86400000;
     const direct = (s.msgs || []).filter(m => m.toMe && !m.ai && !m.mine && new Date(m.at).getTime() > cut).slice(0, 5);
     const fresh2 = direct.filter(m => this._newMsg && this._newMsg.has(m.id)).length;
     if (fresh2) say(fresh2 === 1 ? 'brief_msg' : 'brief_msgs');
     const words = clips.length ? ['brief_open', ...clips, 'brief_rest'] : ['brief_quiet', 'brief_rest'];
-    return { items:out.map(text => ({ text })), clips:words,
+    return { clips:words,
       direct:direct.map(m => ({ head:(this._newMsg && this._newMsg.has(m.id) ? 'New, ' : '') + 'Gen. ' + m.fromName + ', ' + new Date(m.at).toLocaleString('en-US', { weekday:'short', hour:'numeric', minute:'2-digit' }), text:m.text })) };
   }
   playable(id, clip, who) {
@@ -168,13 +161,13 @@ rep("  // ---- alerts ----\n","""  // ---- sound ----
   }
   soundVals() {
     const snd = this.snd, s = this.state;
-    const b = this.briefing(), brief = { briefItems:b.items, hasBrief:b.items.length > 0, noBrief:!b.items.length, directItems:b.direct, hasDirect:b.direct.length > 0 };
+    const b = this.briefing(), brief = { canBrief:false, briefMuted:false, directItems:b.direct, hasDirect:b.direct.length > 0 };
     if (!snd) return { ...brief, hasSound:false, volumes:[] };
     const p = snd.prefs(), out = { ...brief,
       hasSound:true, soundOpen:!!s.soundOpen, soundExpanded: s.soundOpen ? 'true' : 'false',
       soundBtnLabel: s.soundOpen ? 'Hide sound settings' : 'Show sound settings',
       onToggleSound: () => this.setState({ soundOpen: !this.state.soundOpen }),
-      briefLabel: snd.speaking('officer') ? 'Stop' : 'Hear your briefing',
+      canBrief:p.voiceOn, briefMuted:!p.voiceOn, briefLabel: snd.speaking('officer') ? 'Stop' : 'Hear your briefing',
       onBrief: () => snd.speak('officer', this.briefing().clips),
       volumes: [10,9,8,7,6,5,4,3,2,1].map(n => ({ id:String(n), label:String(n) })) };
     ['fx','voice','bg'].forEach(k => {
