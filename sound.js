@@ -42,6 +42,9 @@
     'barracks','hangar','motorpool','hq','depot','synth','radio','flak','silo','fuel'];
   const WON = l => l.cat === 'battle' && !FAILED(l) && !/^Prisoner taken/.test(l.text);
   const FAILED = l => l.cat === 'battle' && /( failed\.| came up short)/.test(l.text);
+  const LOST_TEAM = l => l.cat === 'expedition' && /team did not come back/.test(l.text);
+  const EMPTY = l => l.cat === 'expedition' && /nothing worth carrying out|was stripped before the team/.test(l.text) && !LOST_TEAM(l);
+  const FOUND = l => l.cat === 'expedition' && !LOST_TEAM(l) && !EMPTY(l);
   const OFFICER = {
     season_over:'It\u2019s over, General. The season is closed.',
     lost_ground:'General, we lost ground overnight.',
@@ -54,6 +57,7 @@
     attack_failed:'Our attack failed, General. The survivors are coming home.',
     took_ground:'Good news, General. We took new ground.',
     strike_done:'The strike is done, General. Results are in.',
+    expedition_lost:'The expedition did not come back, General. We lost the team.',
     expedition_back:'The expedition is back, General.',
     units_ready:'New units have reported for duty.',
     while_away:'A lot happened while you were away, General. You should read this one.',
@@ -68,6 +72,7 @@
     ['contamination', l => /which is yours/.test(l.text), 'loss'],
     ['held', l => l.cat === 'attacked' && !/^Your network on|broke your pact|lifted one of/.test(l.text), 'attacked'],
     ['attack_failed', FAILED, 'loss'],
+    ['expedition_lost', LOST_TEAM, null],
     ['took_ground', l => l.cat === 'battle' && /succeeded\. Region taken/.test(l.text), 'win'],
     ['strike_done', l => l.cat === 'battle', 'win'],
     ['halfway', l => /^Halfway point\./.test(l.text), null],
@@ -176,7 +181,7 @@
       if (call !== mine) return;
       if (playing) { try { playing.stop(); } catch (e) {} playing = null; }
       let at = ac.currentTime + 0.03;
-      bufs.forEach((b, i) => { if (b) { mine.src.push(start(b, q.steps[i][0], at)); if (mine.cue && i === q.cueAt) mine.timer = setTimeout(mine.cue, (at - ac.currentTime) * 1000); at += b.duration + (q.steps[i][2] || 0.1); } });
+      bufs.forEach((b, i) => { if (b) { const len = /^geiger/.test(q.steps[i][1]) ? Math.min(4, b.duration) : 0; mine.src.push(start(b, q.steps[i][0], at, len)); if (mine.cue && i === q.cueAt) mine.timer = setTimeout(mine.cue, (at - ac.currentTime) * 1000); at += (len || b.duration) + (q.steps[i][2] || 0.1); } });
       if (!mine.src.length) return done();
       log(q.steps.map(x => x[1]).join('>'));
       mine.src[mine.src.length - 1].onended = done;
@@ -229,6 +234,7 @@
     message: () => fx('message'),
     geigerLevel: tier => tier >= 2 ? 'high' : tier === 1 ? 'medium' : 'low',
     geiger: level => fx('geiger_' + level),
+    expedition: level => callOut([['voice', 'officer_expedition_start'], ['fx', 'geiger_' + level]]),
     // Covert work: the start line, a breath, then how it went. Resolves when the result is being spoken.
     mission(op, status) {
       const spy = ['spy','interrogate','ransom','payRansom'].indexOf(op) >= 0, won = spy || / succeeded\./.test(status);
@@ -238,12 +244,15 @@
       if (!prefs.voiceOn || !ctx() || ac.state !== 'running') { callOut(steps); return Promise.resolve(); }
       return new Promise(go => { const t = setTimeout(go, 8000); callOut(steps, false, () => { clearTimeout(t); go(); }); });
     },
-    // One effect for a batch of news, the most serious thing in it, then the officer on how your own attacks went.
+    // One effect for a batch of news, the most serious thing in it, then the officer on how your own attacks and expeditions went.
     news(items) {
       const h = worst(items).find(e => e[2]), steps = [];
       if (h) steps.push(['fx', h[2]]);
       if (items.some(FAILED)) steps.push(['voice', 'officer_failed']);
       if (items.some(WON)) steps.push(['voice', 'officer_victory']);
+      if (items.some(LOST_TEAM)) steps.push(['voice', 'officer_expedition_lost']);
+      if (items.some(EMPTY)) steps.push(['voice', 'officer_expedition_empty']);
+      if (items.some(FOUND)) steps.push(['voice', 'officer_expedition_found']);
       callOut(steps, true);
     },
     officer(items) {

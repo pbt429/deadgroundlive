@@ -58,7 +58,7 @@ rep(a,'''              <sc-if value="{{ hasSound }}" hint-placeholder-val="{{ tr
                 <button type="button" aria-expanded="{{ soundExpanded }}" aria-controls="sound-body" onClick="{{ onToggleSound }}" style="align-self:flex-start; '''+BTN+'''">{{ soundBtnLabel }}</button>
                 <sc-if value="{{ soundOpen }}" hint-placeholder-val="{{ false }}">
                 <div id="sound-body" style="display:flex; flex-direction:column; gap:14px">
-                  <p style="margin:0; font-size:13px; line-height:1.55; color:#b3a698; text-wrap:pretty">Effects play when you give an order, when a message comes in, and when there is news from the front. Your officer calls out your orders, your attacks, your covert missions and how they end. The generals only speak when you press Play. The background is wind and faint radio static, and it stays off until you turn it on.</p>'''
+                  <p style="margin:0; font-size:13px; line-height:1.55; color:#b3a698; text-wrap:pretty">Effects play when you give an order, when a message comes in, and when there is news from the front. Your officer calls out your orders, your attacks, your covert missions, your expeditions and how they end. The generals only speak when you press Play. The background is wind and faint radio static, and it stays off until you turn it on.</p>'''
  +row('fx','Effects')+row('voice','Voices')+row('bg','Background')+'''
                 </div>
                 </sc-if>
@@ -82,7 +82,7 @@ for a,x in (('payRansom','t'),('ransom','p'),('interrogate','p')):
     rep("this.run('%s', { id:%s.id }, 'intelStatus')"%(a,x),"this.run('%s', { id:%s.id }, 'intelStatus', null, m => this.snd && this.snd.mission('%s', m))"%(a,x,a))
 rep("launchExpedition(id) { this.run('expedition', { siteId:id }, 'deadStatus'); }","""launchExpedition(id) {
     const r = this.state.regions.find(x => x.id === id);
-    this.run('expedition', { siteId:id }, 'deadStatus', () => this.snd && r && this.snd.geiger(this.snd.geigerLevel(this.siteTier(r))));
+    this.run('expedition', { siteId:id }, 'deadStatus', () => this.snd && r && this.snd.expedition(this.snd.geigerLevel(this.siteTier(r))));
   }""")
 rep("    const msgs = v.messages || [];\n","""    // News for the ears: whatever landed since the last visit, or since the last check while the page is open.
     const had = first ? seen : (this._topLog || 0);

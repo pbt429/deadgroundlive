@@ -32,6 +32,8 @@
     strike:['Air campaign results', () => add('Air campaign over Sand Sea Dominion cut the garrison to 610 CV. Losses 1 drones.', 'good', 'battle')],
     ready:['New troops ready', () => add('10 \u00d7 Infantry entered service.', 'good', 'ready')],
     exp:['Expedition comes back', () => add('Expedition debrief, Sahel Dust Belt: $1,500 in bullion and hard currency out of a bank vault. Team is home. 1 find(s) left on the site. +4 power points.', 'good', 'expedition')],
+    empty:['Expedition finds nothing', () => add('Expedition debrief, Southern Cone: nothing worth carrying out. Team is home and clean. Odds were 60%.', 'info', 'expedition')],
+    lostexp:['Expedition is lost', () => add('Expedition debrief, Cape Reserve: nothing worth carrying out. The team did not come back. Contamination, or something else out there. Odds were 40%.', 'bad', 'expedition')],
     broke:['Treasury runs dry', () => add('Treasury empty. 3 element(s) sold for scrap to cover upkeep.', 'bad', 'treasury')],
     wind:['Contamination heading for us', () => add('Wind shift reported over Pacific Marches, which is yours. Contamination expected by the end of tomorrow.', 'bad', 'ground')],
     dead:['Region lost to the dead ground', () => add('Field report, Cape Reserve: The furnaces at Cape Reserve went cold at dawn. You have lost it. It is dead ground now, and a site your special forces can search.', 'bad', 'ground')],
@@ -54,7 +56,10 @@
       else add({ raid:'Raid on ', airstrike:'Air campaign over ', siege:'Siege of ', helo:'Helicopter raid on ' }[o.mission] + r.name + ' went to plan. Losses 1 infantry.', 'good', 'battle');
       if (foe) radio(foe, win ? 'lost' : 'held', r.name);
       return false; });
-    w.exps = w.exps.filter(x => { if (x.done > now) return true; any = true; w.forces.sf++; SCENES.exp[1](); return false; });
+    w.exps = w.exps.filter(x => { if (x.done > now) return true; any = true; w.forces.sf++; const n = w.trips = (w.trips || 0) + 1; // found, empty, lost, in turn
+      if (n % 3 === 1) add('Expedition debrief, ' + x.siteName + ': $1,500 in bullion and hard currency out of a bank vault. Team is home. 1 find(s) left on the site. +4 power points.', 'good', 'expedition');
+      else add('Expedition debrief, ' + x.siteName + ': nothing worth carrying out. ' + (n % 3 === 2 ? 'Team is home and clean.' : 'The team did not come back. Contamination, or something else out there.') + ' Odds were 70%.', n % 3 === 2 ? 'info' : 'bad', 'expedition');
+      return false; });
     w.queue = (w.queue || []).filter(q => { if (q.done > now) return true; any = true;
       if (q.kind === 'unit') w.forces[q.key] += q.n; else w.buildings[q.key]++;
       add((q.n > 1 ? q.n + ' \u00d7 ' : '') + (LABEL[q.key] || q.key) + ' entered service.', 'good', 'ready'); return false; });
