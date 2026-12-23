@@ -1,0 +1,156 @@
+DEAD GROUND: VOICE PLAN AND SCRIPT
+A Sound Force Games title
+Draft 1, December 23, 2026
+
+HOW IT WORKS
+Each AI general has a voice and sounds like they are on a field radio.
+Your own officer sounds like he is in the room with you.
+Every line has a Play button. Nothing talks unless you press it, so it never talks over a screen reader. The written line always stays.
+Voices get their own volume and an off switch.
+Messages from real players stay as text.
+When a written line names a region, the spoken one says "that ground" or something close. The written line still gives the region name.
+The lines are recorded once and saved with the game, so playing them costs nothing.
+
+THE CAST
+Vashenko: Ukrainian accent, male, cold.
+Adeyemi: Nigerian accent, male, deep and patient.
+Kaur: Indian accent, female, commanding.
+Lindqvist: Swedish accent, male, calm and serious.
+Moreau: French accent, female, quick and mocking.
+Ishikawa: Japanese accent, female, polite and cool.
+Brandt: German accent, male, gruff.
+Okafor: Nigerian accent, male, smooth.
+Your officer: American, male, military.
+
+YOUR OFFICER (all new lines)
+1. Quiet night, General. Nothing on our lines.
+2. General, we lost ground overnight.
+3. They hit us, General. We held.
+4. Good news, General. We took new ground.
+5. Our attack failed, General. The survivors are coming home.
+6. The strike is done, General. Results are in.
+7. New units have reported for duty.
+8. The expedition is back, General.
+9. General, the treasury is empty. We are selling equipment to pay the bills.
+10. The contamination is moving, General. One of our regions is in its path.
+11. We lost a region to the dead ground, General. Nothing we could do.
+12. One of our officers has been taken.
+13. A lot happened while you were away, General. You should read this one.
+14. Halfway through the season, General. The report is ready.
+15. It's over, General. The season is closed.
+If more than one thing happened, he says the most serious one.
+
+VASHENKO
+When he takes ground from you:
+You left the door open. I walked through it.
+Weakness is an invitation, General. You keep sending them.
+I take what people cannot hold. Today that was yours.
+When he throws you back:
+You came at me with that? I almost felt sorry for you.
+Try again when you have learned to count.
+My door is closed, General. Find a weaker one, as I do.
+When you beat him:
+Fine. Keep it. There is always something softer.
+You are stronger than you look. Perhaps we should talk.
+Enjoy today, General. I am patient when I have to be.
+
+ADEYEMI
+When he takes ground from you:
+Patience wins, General. That ground is mine.
+I told you I measure in seasons. It was only a matter of time.
+You cannot hold ground you cannot fuel.
+When he throws you back:
+It stays where it belongs. Go home and count your drums.
+You burned a week of fuel to learn what I already knew.
+Patience, General. I have more fuel than you have time.
+When you beat him:
+A setback. I measure in seasons, not days.
+Enjoy it while the trucks still run on my diesel.
+Keep your little victory. I still hold the fuel.
+
+KAUR
+When she takes ground from you:
+This is what the largest army on the board looks like from below.
+That one is mine. Add it to the list.
+Stay small, General. It suits you.
+When she throws you back:
+I do not negotiate with people I am beating. That is you.
+You threw men at my lines. I barely noticed.
+Come back when you have an army.
+When you beat her:
+A scratch. I hold more ground than you can count.
+Write this one down. It will not happen twice.
+You have made an enemy. I had none to spare until now.
+
+LINDQVIST
+When he takes ground from you:
+Nothing personal. My factories need the ground.
+I needed it for the plants. My offer of terms still stands.
+I would rather trade with you than bury your men. Think on it.
+When he throws you back:
+The line holds. My offer of terms still stands.
+Thin borders are not weak ones, General.
+Talk to me before Kaur finds us both.
+When you beat him:
+I cannot hold every border. You knew that.
+You found the thin line. Now talk to me before Kaur finds us both.
+The plants keep running. I will rebuild.
+
+MOREAU
+When she takes ground from you:
+In and out before you finished your coffee. It is mine.
+You guard the front door, General. I came in the back.
+Speed is the only armour I need.
+When she throws you back:
+You were slow. You are always slow.
+I saw you coming three days off. So did everyone else.
+Next time bring something that can keep up.
+When you beat her:
+Lucky. I will be gone before you can find me again.
+Take it. I travel light.
+You hit hard. I hit first, usually. Remember that.
+
+ISHIKAWA
+When she takes ground from you:
+It was a business decision. Nothing more.
+The tide turned, General. Your ground turned with it.
+Every port has a price. Yours paid mine.
+When she throws you back:
+My harbours have long memories.
+You cannot blockade what you cannot reach.
+I will still trade with you. At a higher rate.
+When you beat her:
+The sea gives, the sea takes. Keep it for now.
+A poor trade on my part. I will not repeat it.
+Perhaps we should talk terms. I always do eventually.
+
+BRANDT
+When he takes ground from you:
+You built your walls too thin. I build mine thick.
+It is behind my line now. Come and see how long it holds.
+I waited. You blinked. It is mine.
+When he throws you back:
+We held. My walls usually do.
+You hit a wall. That is what walls are for.
+Bring a bigger army next time. Or a smaller ego.
+When you beat him:
+You got through. Enjoy it. I am already digging the next line.
+A breach, not a defeat. I have been here before.
+Take it. You will spend the season holding it.
+
+OKAFOR
+When he takes ground from you:
+That was a bargain. Thank you for the discount.
+I made you an offer. You should have taken it.
+Every border has a price. Yours was cheap.
+When he throws you back:
+It is not for sale at that price.
+You paid a lot to learn this ground is mine.
+Come back with a better offer.
+When you beat him:
+A bad trade on my part. I will make it back.
+Keep it. I know what it cost you.
+Markets go down. Markets come back up.
+
+WAITING FOR LATER
+The "Overheard" lines, where the generals talk to each other, stay as text for now. They use other generals' names, including real players' names, so they can't be recorded ahead of time.
