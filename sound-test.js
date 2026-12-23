@@ -53,8 +53,13 @@
       if (foe) radio(foe, win ? 'lost' : 'held', r.name);
       return false; });
     w.exps = w.exps.filter(x => { if (x.done > now) return true; any = true; w.forces.sf++; SCENES.exp[1](); return false; });
+    w.queue = (w.queue || []).filter(q => { if (q.done > now) return true; any = true;
+      if (q.kind === 'unit') w.forces[q.key] += q.n; else w.buildings[q.key]++;
+      add((q.n > 1 ? q.n + ' \u00d7 ' : '') + (LABEL[q.key] || q.key) + ' entered service.', 'good', 'ready'); return false; });
     if (any) save();
   }
+  const LABEL = { inf:'Infantry', gren:'Grenadiers', snip:'Sniper teams', sf:'Special forces', off:'Officers', apc:'Armoured vehicles', tank:'Tanks', drone:'Drones', heli:'Attack helicopters', fjet:'Fighter jets', bomb:'Bombers', msl:'Ballistic missiles',
+    barracks:'Barracks', hangar:'Hangar', motorpool:'Motor pool', hq:'Headquarters', depot:'Fuel depot', synth:'Synthesis plant', radio:'Radio post', flak:'Anti-air battery', silo:'Missile silo' };
   const fail = t => { const e = new Error(t); e.status = 400; throw e; };
   window.DG_TEST = {
     async notify() { return { prefs:{}, email:'', verified:false, status:'Notifications are not part of the sound test.' }; },
@@ -62,10 +67,13 @@
       resolve();
       if (action === 'state') return clone({ turn:w.turn, day:w.day, turnsPerDay:48, seasonDays:120, turnMinutes:30, closed:false, worldNo:0,
         startedAt:new Date(Date.now() - (w.turn - 1) * 1800000 - 600000).toISOString(),
-        me:{ id:'me', name:'Flavius Silva', seat:1, money:w.money, fuel:w.fuel, points:260, spent:0, forces:w.forces, buildings:w.buildings, queue:[], ops:w.ops, exps:w.exps, prisoners:[], taken:[], spied:{}, allies:[], broken:[], offers:[] },
+        me:{ id:'me', name:'Flavius Silva', seat:1, money:w.money, fuel:w.fuel, points:260, spent:0, forces:w.forces, buildings:w.buildings, queue:w.queue || [], ops:w.ops, exps:w.exps, prisoners:[], taken:[], spied:{}, allies:[], broken:[], offers:[] },
         regions:w.regions, spreadWarn:w.warn, nextSpread:50,
         generals:[{ id:'me', seat:1, name:'Flavius Silva', ai:false }, ...AI.map(([id, name], i) => ({ id, seat:i + 2, name, ai:true, temper:'Practice opponent.' }))].map(g => ({ ...g, regions:w.regions.filter(r => r.owner === g.id).length, score:200 })),
         dispatches:w.log.slice(0, 120), messages:w.msgs.slice(0, 60) });
+      // Money never runs down here, so every order can be tried.
+      if (action === 'order') { const n = b.kind === 'unit' ? Number(b.n) || 1 : 1; (w.queue = w.queue || []).push({ id:'q' + Date.now(), kind:b.kind, key:b.item, n, left:1, done:Date.now() + 20000 }); save(); return { status:(n > 1 ? n + ' \u00d7 ' : '') + LABEL[b.item] + ' ordered. In this practice world it is ready in 20 seconds.' }; }
+      if (action === 'buyFuel') return { status:b.n + ' fuel ordered, in the practice world only.' };
       if (action === 'launch') {
         const r = w.regions.find(x => x.id === b.targetId), a = {}; let n = 0;
         Object.keys(b.alloc || {}).forEach(k => { const v = Math.floor(Number(b.alloc[k])) || 0; if (v > 0) { if (v > (w.forces[k] || 0)) fail('You do not have that many at home.'); a[k] = v; n += v; } });

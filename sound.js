@@ -37,6 +37,11 @@
   const KEY = 'deadground.sound';
   const DEFAULTS = { fxOn:true, fx:7, voiceOn:true, voice:8, bgOn:false, bg:4 };
   const ORDER_SOUND = { assault:'assault', raid:'raid', airstrike:'air_campaign', siege:'siege', helo:'helicopter', missile:'missile' };
+  // What the officer calls back when an order goes through: units, buildings and fuel.
+  const ORDERED = ['inf','gren','snip','sf','off','apc','tank','drone','heli','fjet','bomb','msl',
+    'barracks','hangar','motorpool','hq','depot','synth','radio','flak','silo','fuel'];
+  const WON = l => l.cat === 'battle' && !FAILED(l) && !/^Prisoner taken/.test(l.text);
+  const FAILED = l => l.cat === 'battle' && /( failed\.| came up short)/.test(l.text);
   const OFFICER = {
     season_over:'It\u2019s over, General. The season is closed.',
     lost_ground:'General, we lost ground overnight.',
@@ -62,7 +67,7 @@
     ['treasury_empty', l => /^Treasury empty/.test(l.text), 'loss'],
     ['contamination', l => /which is yours/.test(l.text), 'loss'],
     ['held', l => l.cat === 'attacked' && !/^Your network on|broke your pact|lifted one of/.test(l.text), 'attacked'],
-    ['attack_failed', l => l.cat === 'battle' && /( failed\.| came up short)/.test(l.text), 'loss'],
+    ['attack_failed', FAILED, 'loss'],
     ['took_ground', l => l.cat === 'battle' && /succeeded\. Region taken/.test(l.text), 'win'],
     ['strike_done', l => l.cat === 'battle', 'win'],
     ['halfway', l => /^Halfway point\./.test(l.text), null],
@@ -114,14 +119,14 @@
   // Browsers hold sound back until the player presses something.
   function wake() {
     const c = ctx(); if (!c) return;
-    const go = () => { if (waiting) { const w = waiting; waiting = null; if (Date.now() - w.at < 120000) fx(w.name); } background(); };
+    const go = () => { if (waiting) { const w = waiting; waiting = null; if (Date.now() - w.at < 120000) callOut(w.steps, true); } background(); };
     if (c.state === 'running') go(); else c.resume().then(go).catch(() => {});
   }
   let playing = null;
   function fx(name) {
     if (!name || !prefs.fxOn) return;
     const c = ctx(); if (!c) return;
-    if (c.state !== 'running') { waiting = { name, at:Date.now() }; return; }
+    if (c.state !== 'running') { waiting = { steps:[['fx', name]], at:Date.now() }; return; }
     load(name).then(b => {
       if (playing) { try { playing.stop(); } catch (e) {} }
       playing = start(b, 'fx', 0, /^geiger/.test(name) ? 4 : 0); log(name);
@@ -130,12 +135,12 @@
   function stopVoice() {
     voiceRun++;
     if (voice) { voice.src.forEach(s => { try { s.stop(); } catch (e) {} }); }
-    const was = voice; voice = null; levels(); if (was) changed();
+    const was = voice; voice = null; levels(); if (was) { changed(); setTimeout(nextCall, 0); }
   }
   // Plays one or more voice clips in a row. Pressing the same button again stops it.
   function speak(id, names) {
     if (voice && voice.id === id) { stopVoice(); return; }
-    stopVoice();
+    stopVoice(); stopCall(); queue = [];
     const c = ctx(); if (!c) return;
     const run = voiceRun;
     if (playing) { try { playing.stop(); } catch (e) {} playing = null; }
@@ -144,8 +149,37 @@
       let at = c.currentTime + 0.05; const src = [];
       r.slice(1).forEach(b => { src.push(start(b, 'voice', at)); at += b.duration + 0.25; });
       voice = { id, src }; log(names.join('+')); levels(); changed();
-      src[src.length - 1].onended = () => { if (run === voiceRun) { voice = null; levels(); changed(); } };
+      src[src.length - 1].onended = () => { if (run === voiceRun) { voice = null; levels(); changed(); nextCall(); } };
     }).catch(() => {});
+  }
+  // Call-outs: the officer and the effects one after another, never on top of each other.
+  // An order speaks right away. News waits for whatever is being said to finish.
+  let queue = [], call = null;
+  function stopCall() {
+    if (call) { const c = call; call = null; c.src.forEach(s => { s.onended = null; try { s.stop(); } catch (e) {} }); }
+  }
+  function callOut(steps, wait) {
+    steps = steps.filter(x => x[1] && (x[0] === 'fx' ? prefs.fxOn : prefs.voiceOn));
+    if (!steps.length) return;
+    const c = ctx(); if (!c) return;
+    if (c.state !== 'running') { waiting = { steps, at:Date.now() }; return; }
+    if (!wait) { stopVoice(); if (call && call.order) stopCall(); queue.unshift({ steps, order:true }); if (call) { queue.push({ steps:call.steps, order:false }); stopCall(); } }
+    else queue.push({ steps, order:false });
+    nextCall();
+  }
+  function nextCall() {
+    if (call || voice || !queue.length) return;
+    const q = queue.shift(), mine = call = { steps:q.steps, order:q.order, src:[] };
+    const done = () => { if (call === mine) { call = null; nextCall(); } };
+    Promise.all(q.steps.map(x => load(x[1]).catch(() => null))).then(bufs => {
+      if (call !== mine) return;
+      if (playing) { try { playing.stop(); } catch (e) {} playing = null; }
+      let at = ac.currentTime + 0.03;
+      bufs.forEach((b, i) => { if (b) { mine.src.push(start(b, q.steps[i][0], at)); at += b.duration + 0.1; } });
+      if (!mine.src.length) return done();
+      log(q.steps.map(x => x[1]).join('>'));
+      mine.src[mine.src.length - 1].onended = done;
+    });
   }
   // Fold the end of the loop over its start so it never clicks or gaps.
   function seamless(b) {
@@ -181,19 +215,27 @@
     prefs: () => Object.assign({}, prefs),
     set(k, v) {
       prefs[k] = v; try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) {}
-      if (k === 'voiceOn' && !v) stopVoice();
+      if (k === 'voiceOn' && !v) { stopVoice(); stopCall(); }
       levels(); background(); changed();
       if (k === 'fx' || (k === 'fxOn' && v)) fx('message');
       if (k === 'voice' || (k === 'voiceOn' && v)) { stopVoice(); speak('sample', ['officer_strike_done']); }
     },
     onChange(f) { listeners.push(f); return () => { listeners = listeners.filter(x => x !== f); }; },
     speaking: id => !!voice && voice.id === id,
-    order: mission => fx(ORDER_SOUND[mission]),
+    // Attack committed: the officer gives the word, then the guns.
+    order: mission => callOut([['voice', 'officer_commence'], ['fx', ORDER_SOUND[mission]]]),
+    ordered: key => { if (ORDERED.indexOf(key) >= 0) callOut([['voice', 'ordered_' + key]]); },
     message: () => fx('message'),
     geigerLevel: tier => tier >= 2 ? 'high' : tier === 1 ? 'medium' : 'low',
     geiger: level => fx('geiger_' + level),
-    // One sound for a batch of news: the most serious thing in it.
-    news(items) { const h = worst(items).find(e => e[2]); if (h) fx(h[2]); },
+    // One effect for a batch of news, the most serious thing in it, then the officer on how your own attacks went.
+    news(items) {
+      const h = worst(items).find(e => e[2]), steps = [];
+      if (h) steps.push(['fx', h[2]]);
+      if (items.some(FAILED)) steps.push(['voice', 'officer_failed']);
+      if (items.some(WON)) steps.push(['voice', 'officer_victory']);
+      callOut(steps, true);
+    },
     officer(items) {
       const h = worst(items), ids = [h.length ? h[0][0] : 'quiet'];
       if (h.length >= 4) ids.push('while_away');
