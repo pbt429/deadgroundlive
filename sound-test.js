@@ -13,6 +13,7 @@
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(w)); } catch (e) {} };
   const add = (text, kind, cat) => w.log.unshift({ id:++w.id, turn:w.turn, day:w.day, text, kind:kind || 'info', cat:cat || null });
   const radio = (name, mood, region) => add('Radio, Gen. ' + name + ': \u201c' + pick(LINES[name][mood]).replace('{r}', region) + '\u201d', 'radio');
+  const direct = (name, text) => w.msgs.unshift({ id:++w.mid, fromName:name, text, ai:false, mine:false, toAll:false, toMe:true, toName:'Flavius Silva', at:new Date().toISOString() });
   const msg = (from, name, ai, text) => w.msgs.unshift({ id:++w.mid, fromName:name, text, ai, mine:false, toAll:!ai, toMe:ai, toName:'Flavius Silva', at:new Date().toISOString() });
   function fill() {
     w = start();
@@ -43,6 +44,8 @@
     aimsg:['Taunt from Gen. Moreau', () => msg('g8', 'Moreau', true, pick(LINES.Moreau.took).replace('{r}', 'Gulf Corridor'))],
     okafor:['Taunt from Gen. Okafor', () => msg('g9', 'Okafor', true, pick(LINES.Okafor.took).replace('{r}', 'Andine Shelf'))],
     human:['Message from a real player', () => msg('h', 'Test Player', false, 'I am coming for your border. Sleep well.')],
+    direct:['Direct message from a real player', () => direct('Test Player', 'Want to team up against Kaur? I can hit Han Basin tonight.')],
+    prisoner:['We capture an enemy officer', () => { w.prisoners.push({ id:'p' + (++w.id), label:'Captured officer, Iron Marches', from:'g3', ransom:2450 }); add('Prisoner taken at Iron Marches. An officer off Gen. Lindqvist\u2019s staff, worth $2,450 in ransom. ' + w.prisoners.length + ' now in custody.', 'good', 'battle'); }],
     quiet:['Quiet night, clears the news', () => { w.log.forEach(l => { l.turn = Math.min(l.turn, w.turn - 60); }); w.quiet = true; }],
     over:['Season ends', () => add('Season closed. Rankings published, holdings wiped.', 'info', 'season')]
   };

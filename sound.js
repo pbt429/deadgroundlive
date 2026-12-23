@@ -45,23 +45,6 @@
   const LOST_TEAM = l => l.cat === 'expedition' && /team did not come back/.test(l.text);
   const EMPTY = l => l.cat === 'expedition' && /nothing worth carrying out|was stripped before the team/.test(l.text) && !LOST_TEAM(l);
   const FOUND = l => l.cat === 'expedition' && !LOST_TEAM(l) && !EMPTY(l);
-  const OFFICER = {
-    season_over:'It\u2019s over, General. The season is closed.',
-    lost_ground:'General, we lost ground overnight.',
-    region_dead:'We lost a region to the dead ground, General. Nothing we could do.',
-    officer_taken:'One of our officers has been taken.',
-    treasury_empty:'General, the treasury is empty. We are selling equipment to pay the bills.',
-    contamination:'The contamination is moving, General. One of our regions is in its path.',
-    halfway:'Halfway through the season, General. The report is ready.',
-    held:'They hit us, General. We held.',
-    attack_failed:'Our attack failed, General. The survivors are coming home.',
-    took_ground:'Good news, General. We took new ground.',
-    strike_done:'The strike is done, General. Results are in.',
-    expedition_lost:'The expedition did not come back, General. We lost the team.',
-    expedition_back:'The expedition is back, General.',
-    units_ready:'New units have reported for duty.',
-    while_away:'A lot happened while you were away, General. You should read this one.',
-    quiet:'Quiet night, General. Nothing on our lines.' };
   // Most serious first. The third item is the effect that goes with it, if any.
   const EVENTS = [
     ['season_over', l => l.cat === 'season' && /^Season closed/.test(l.text), null],
@@ -263,11 +246,6 @@
       if (items.some(EMPTY)) steps.push(['voice', 'officer_expedition_empty']);
       if (items.some(FOUND)) steps.push(['voice', 'officer_expedition_found']);
       callOut(steps, true);
-    },
-    officer(items) {
-      const h = worst(items), ids = [h.length ? h[0][0] : 'quiet'];
-      if (h.length >= 4) ids.push('while_away');
-      return { clips: ids.map(i => 'officer_' + i), text: ids.map(i => OFFICER[i]).join(' ') };
     },
     // The recording for a general's line, or null if there isn't one.
     lineFor(general, text) {
