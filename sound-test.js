@@ -22,6 +22,8 @@
   }
   if (!w || !w.regions) fill();
   const mine = r => r.owner === 'me';
+  const officer = (by, label) => w.taken.push({ id:'t' + (++w.id), label:label || 'One of your officers', by, ransom:2400, day:w.day });
+  if (!w.taken) { w.taken = []; w.prisoners = []; w.spied = {}; w.runs = {}; officer('g6', 'Colonel Reyes'); save(); }
   const SCENES = {
     lost:['We lost ground', () => { add('Gen. Kaur took Gulf Corridor from you.', 'bad', 'attacked'); radio('Kaur', 'took', 'Gulf Corridor'); }],
     held:['They attacked and we held', () => { add('Gen. Vashenko\u2019s attack on Atlantic Rim was thrown back. Your garrison took casualties.', 'info', 'attacked'); radio('Vashenko', 'lost', 'Atlantic Rim'); }],
@@ -33,7 +35,7 @@
     broke:['Treasury runs dry', () => add('Treasury empty. 3 element(s) sold for scrap to cover upkeep.', 'bad', 'treasury')],
     wind:['Contamination heading for us', () => add('Wind shift reported over Pacific Marches, which is yours. Contamination expected by the end of tomorrow.', 'bad', 'ground')],
     dead:['Region lost to the dead ground', () => add('Field report, Cape Reserve: The furnaces at Cape Reserve went cold at dawn. You have lost it. It is dead ground now, and a site your special forces can search.', 'bad', 'ground')],
-    taken:['Officer captured', () => add('Gen. Ishikawa\u2019s special forces lifted one of your officers out of headquarters overnight \u2014 a colonel. Demand: $2,400.', 'bad', 'attacked')],
+    taken:['Officer captured', () => { add('Gen. Ishikawa\u2019s special forces lifted one of your officers out of headquarters overnight \u2014 a colonel. Demand: $2,400.', 'bad', 'attacked'); officer('g6', 'A colonel'); }],
     half:['Halfway report', () => add('Halfway point. Day 60 of 120. Most ground held: 1. Gen. Flavius Silva, 5 regions. You are in 1st place with 5 regions, out in front.', 'info')],
     lots:['A lot at once', () => ['ready','exp','win','held','lost'].forEach(k => SCENES[k][1]())],
     aimsg:['Taunt from Gen. Moreau', () => msg('g8', 'Moreau', true, pick(LINES.Moreau.took).replace('{r}', 'Gulf Corridor'))],
@@ -67,12 +69,29 @@
       resolve();
       if (action === 'state') return clone({ turn:w.turn, day:w.day, turnsPerDay:48, seasonDays:120, turnMinutes:30, closed:false, worldNo:0,
         startedAt:new Date(Date.now() - (w.turn - 1) * 1800000 - 600000).toISOString(),
-        me:{ id:'me', name:'Flavius Silva', seat:1, money:w.money, fuel:w.fuel, points:260, spent:0, forces:w.forces, buildings:w.buildings, queue:w.queue || [], ops:w.ops, exps:w.exps, prisoners:[], taken:[], spied:{}, allies:[], broken:[], offers:[] },
+        me:{ id:'me', name:'Flavius Silva', seat:1, money:w.money, fuel:w.fuel, points:260, spent:0, forces:w.forces, buildings:w.buildings, queue:w.queue || [], ops:w.ops, exps:w.exps, prisoners:w.prisoners, taken:w.taken, spied:w.spied, allies:[], broken:[], offers:[] },
         regions:w.regions, spreadWarn:w.warn, nextSpread:50,
         generals:[{ id:'me', seat:1, name:'Flavius Silva', ai:false }, ...AI.map(([id, name], i) => ({ id, seat:i + 2, name, ai:true, temper:'Practice opponent.' }))].map(g => ({ ...g, regions:w.regions.filter(r => r.owner === g.id).length, score:200 })),
         dispatches:w.log.slice(0, 120), messages:w.msgs.slice(0, 60) });
       // Money never runs down here, so every order can be tried.
       if (action === 'order') { const n = b.kind === 'unit' ? Number(b.n) || 1 : 1; (w.queue = w.queue || []).push({ id:'q' + Date.now(), kind:b.kind, key:b.item, n, left:1, done:Date.now() + 20000 }); save(); return { status:(n > 1 ? n + ' \u00d7 ' : '') + LABEL[b.item] + ' ordered. In this practice world it is ready in 20 seconds.' }; }
+      // Covert work takes turns going right and going wrong, so every line can be heard. Rescue goes wrong first.
+      if (action === 'spy') { w.spied[b.target] = true; save(); return { status:'Network reporting from Gen. ' + NAME[b.target] + '\u2019s ground. 15% on the resolver against that general for the rest of the season.' }; }
+      if (action === 'covert') {
+        const label = { sabotage:'Sabotage', disrupt:'Disruption', rescue:'Rescue', kidnap:'Kidnap officer' }[b.op];
+        if (b.op === 'rescue' && !w.taken.length) fail('No officers of yours are in enemy hands. Press Officer captured in the test controls first.');
+        const n = w.runs[b.op] = (w.runs[b.op] || 0) + 1, won = (n % 2 === 1) !== (b.op === 'rescue'), foe = b.op === 'rescue' ? w.taken[0].by : b.target; let t = '';
+        if (won && b.op === 'rescue') t = w.taken.shift().label + ' is back in headquarters.';
+        if (won && b.op === 'sabotage') { const r = w.regions.filter(x => x.owner === foe).sort((x, y) => y.def - x.def)[0], was = r.def; r.def = Math.round(was * .77); t = 'The garrison at ' + r.name + ' is down from ' + was + ' to ' + r.def + ' CV.'; }
+        if (won && b.op === 'disrupt') t = 'No attack from that general for 2 days.';
+        if (won && b.op === 'kidnap') { w.prisoners.push({ id:'p' + Date.now(), label:'Kidnapped officer, Gen. ' + NAME[foe] + '\u2019s staff', from:foe, ransom:2750 }); t = 'Prisoner taken, $2,750 in ransom.'; }
+        if (!won) w.runs.lost = (w.runs.lost || 0) + 1;
+        const text = label + ' against Gen. ' + NAME[foe] + (won ? ' succeeded. ' + t : ' was compromised.' + (w.runs.lost % 2 ? ' The detachment got out intact.' : ' The detachment did not come back.'));
+        add(text, won ? 'good' : 'bad'); save(); return { status:text };
+      }
+      if (action === 'payRansom') { const a = w.taken.find(x => x.id === b.id); if (!a) fail('No such officer in enemy hands.'); w.taken = w.taken.filter(x => x !== a); save(); return { status:'Ransom of $2,400 paid. ' + a.label + ' is back and seated.' }; }
+      if (action === 'ransom' || action === 'interrogate') { const a = w.prisoners.find(x => x.id === b.id); if (!a) fail('No such prisoner.'); w.prisoners = w.prisoners.filter(x => x !== a);
+        if (action === 'interrogate') w.spied[a.from] = true; save(); return { status: action === 'ransom' ? 'Ransom of $2,750 collected. Prisoner released.' : 'Interrogated. +4 power points.' }; }
       if (action === 'buyFuel') return { status:b.n + ' fuel ordered, in the practice world only.' };
       if (action === 'launch') {
         const r = w.regions.find(x => x.id === b.targetId), a = {}; let n = 0;

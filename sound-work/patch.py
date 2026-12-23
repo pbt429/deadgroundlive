@@ -58,7 +58,7 @@ rep(a,'''              <sc-if value="{{ hasSound }}" hint-placeholder-val="{{ tr
                 <button type="button" aria-expanded="{{ soundExpanded }}" aria-controls="sound-body" onClick="{{ onToggleSound }}" style="align-self:flex-start; '''+BTN+'''">{{ soundBtnLabel }}</button>
                 <sc-if value="{{ soundOpen }}" hint-placeholder-val="{{ false }}">
                 <div id="sound-body" style="display:flex; flex-direction:column; gap:14px">
-                  <p style="margin:0; font-size:13px; line-height:1.55; color:#b3a698; text-wrap:pretty">Effects play when you give an order, when a message comes in, and when there is news from the front. Your officer calls out your orders, your attacks and how they end. The generals only speak when you press Play. The background is wind and faint radio static, and it stays off until you turn it on.</p>'''
+                  <p style="margin:0; font-size:13px; line-height:1.55; color:#b3a698; text-wrap:pretty">Effects play when you give an order, when a message comes in, and when there is news from the front. Your officer calls out your orders, your attacks, your covert missions and how they end. The generals only speak when you press Play. The background is wind and faint radio static, and it stays off until you turn it on.</p>'''
  +row('fx','Effects')+row('voice','Voices')+row('bg','Background')+'''
                 </div>
                 </sc-if>
@@ -68,11 +68,16 @@ rep(a,'''              <sc-if value="{{ hasSound }}" hint-placeholder-val="{{ tr
 '''+a)
 # --- logic
 rep("this.idOf = {}; this.nameOf = {};\n  }","this.idOf = {}; this.nameOf = {};\n    this.snd = (typeof window !== 'undefined' && window.DGSound) || null;\n  }")
-rep("async run(action, body, statusKey) {","async run(action, body, statusKey, ok) {")
-rep("this.setState({ [statusKey]: r.status || 'Done.' }); }\n","this.setState({ [statusKey]: r.status || 'Done.' }); if (ok) ok(); }\n")
+rep("async run(action, body, statusKey) {","async run(action, body, statusKey, ok, hold) {")
+rep("this.setState({ [statusKey]: r.status || 'Done.' }); }\n","""
+      const no = this._runNo = this._runNo || {}, n = no[statusKey] = (no[statusKey] || 0) + 1, show = () => { if (n === no[statusKey]) this.setState({ [statusKey]: r.status || 'Done.' }); };
+      const wait = hold && hold(r.status || ''); if (wait) wait.then(show); else show();
+      if (ok) ok(); }\n""")
 rep("this.run('launch', { mission:s.mission, targetId:t.id, alloc }, 'plannerStatus');","const mission = s.mission;\n    this.run('launch', { mission, targetId:t.id, alloc }, 'plannerStatus', () => this.snd && this.snd.order(mission));")
 rep("order(kind, key, n) { this.run('order', { kind, item:key, n }, 'buildStatus'); }","order(kind, key, n) { this.run('order', { kind, item:key, n }, 'buildStatus', () => this.snd && this.snd.ordered(key)); }")
 rep("buyFuel(n) { this.run('buyFuel', { n }, 'buildStatus'); }","buyFuel(n) { this.run('buyFuel', { n }, 'buildStatus', () => this.snd && this.snd.ordered('fuel')); }")
+rep("this.run('spy', { target:this.idOf[name] }, 'intelStatus');","this.run('spy', { target:this.idOf[name] }, 'intelStatus', null, t => this.snd && this.snd.mission('spy', t));")
+rep("this.run('covert', { op:id, target:mark }, 'intelStatus');","this.run('covert', { op:id, target:mark }, 'intelStatus', null, t => this.snd && this.snd.mission(id, t));")
 rep("launchExpedition(id) { this.run('expedition', { siteId:id }, 'deadStatus'); }","""launchExpedition(id) {
     const r = this.state.regions.find(x => x.id === id);
     this.run('expedition', { siteId:id }, 'deadStatus', () => this.snd && r && this.snd.geiger(this.snd.geigerLevel(this.siteTier(r))));

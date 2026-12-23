@@ -156,26 +156,27 @@
   // An order speaks right away. News waits for whatever is being said to finish.
   let queue = [], call = null;
   function stopCall() {
-    if (call) { const c = call; call = null; c.src.forEach(s => { s.onended = null; try { s.stop(); } catch (e) {} }); }
+    if (call) { const c = call; call = null; clearTimeout(c.timer); if (c.cue) c.cue(); c.src.forEach(s => { s.onended = null; try { s.stop(); } catch (e) {} }); }
   }
-  function callOut(steps, wait) {
+  // cue: called when the last step starts, so the page can hold a result back until the officer says it.
+  function callOut(steps, wait, cue) {
     steps = steps.filter(x => x[1] && (x[0] === 'fx' ? prefs.fxOn : prefs.voiceOn));
     if (!steps.length) return;
     const c = ctx(); if (!c) return;
     if (c.state !== 'running') { waiting = { steps, at:Date.now() }; return; }
-    if (!wait) { stopVoice(); if (call && call.order) stopCall(); queue.unshift({ steps, order:true }); if (call) { queue.push({ steps:call.steps, order:false }); stopCall(); } }
+    if (!wait) { stopVoice(); if (call && call.order) stopCall(); queue.unshift({ steps, order:true, cue, cueAt:1 }); if (call) { if (!call.cue) queue.push({ steps:call.steps, order:false }); stopCall(); } }
     else queue.push({ steps, order:false });
     nextCall();
   }
   function nextCall() {
     if (call || voice || !queue.length) return;
-    const q = queue.shift(), mine = call = { steps:q.steps, order:q.order, src:[] };
-    const done = () => { if (call === mine) { call = null; nextCall(); } };
+    const q = queue.shift(), mine = call = { steps:q.steps, order:q.order, cue:q.cue, src:[] };
+    const done = () => { if (call === mine) { if (mine.cue) mine.cue(); call = null; nextCall(); } };
     Promise.all(q.steps.map(x => load(x[1]).catch(() => null))).then(bufs => {
       if (call !== mine) return;
       if (playing) { try { playing.stop(); } catch (e) {} playing = null; }
       let at = ac.currentTime + 0.03;
-      bufs.forEach((b, i) => { if (b) { mine.src.push(start(b, q.steps[i][0], at)); at += b.duration + 0.1; } });
+      bufs.forEach((b, i) => { if (b) { mine.src.push(start(b, q.steps[i][0], at)); if (mine.cue && i === q.cueAt) mine.timer = setTimeout(mine.cue, (at - ac.currentTime) * 1000); at += b.duration + (q.steps[i][2] || 0.1); } });
       if (!mine.src.length) return done();
       log(q.steps.map(x => x[1]).join('>'));
       mine.src[mine.src.length - 1].onended = done;
@@ -228,6 +229,15 @@
     message: () => fx('message'),
     geigerLevel: tier => tier >= 2 ? 'high' : tier === 1 ? 'medium' : 'low',
     geiger: level => fx('geiger_' + level),
+    // Covert work: the start line, a breath, then how it went. Resolves when the result is being spoken.
+    mission(op, status) {
+      const spy = op === 'spy', won = spy || / succeeded\./.test(status);
+      if (!spy && !won && !/ was compromised\./.test(status)) return Promise.resolve();
+      const steps = [['voice', 'intel_' + op + '_start', 1.4], ['voice', 'intel_' + op + (won ? '_won' : '_lost'), 0.3]];
+      if (!won) steps.push(['voice', /did not come back/.test(status) ? 'intel_team_lost' : 'intel_team_out']);
+      if (!prefs.voiceOn || !ctx() || ac.state !== 'running') { callOut(steps); return Promise.resolve(); }
+      return new Promise(go => { const t = setTimeout(go, 8000); callOut(steps, false, () => { clearTimeout(t); go(); }); });
+    },
     // One effect for a batch of news, the most serious thing in it, then the officer on how your own attacks went.
     news(items) {
       const h = worst(items).find(e => e[2]), steps = [];
