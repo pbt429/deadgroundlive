@@ -201,6 +201,7 @@ GUIDE="""
                   <sc-for list="{{ gsSteps }}" as="g" hint-placeholder-count="5">
                     <li style="{{ g.style }}">
                       <h4 style="margin:0; font-size:15px; font-weight:600; color:{{ g.color }}">{{ g.title }}</h4>
+                      <sc-if value="{{ g.about }}" hint-placeholder-val="{{ false }}"><p style="margin:0; font-size:13.5px; line-height:1.55; color:#b3a698; text-wrap:pretty">{{ g.about }}</p></sc-if>
                       <sc-if value="{{ g.now }}" hint-placeholder-val="{{ false }}">
                         <p style="margin:0; font-size:14px; line-height:1.6; color:#e8e0d6; text-wrap:pretty">{{ g.text }}</p>
                         <div style="display:flex; flex-wrap:wrap; gap:10px">
@@ -380,7 +381,7 @@ rep("  playable(id, clip, who) {",r"""  // ---- get started ----
   gsTick(k, say) { this.gsSave({ [k]:true }); this.setState({ guideStatus: say == null ? 'Done.' : say }); }
   gsLinkStep() {
     const s = this.state;
-    return { name:'Make sure you can get back', done:this.gsLoad().link, make:() => ({ text:'There is no password in Dead Ground. Your private return link is the only way back to your army, so copy it and save it somewhere safe. You can also turn on alerts further down this page, under Notifications, so you know when your attack is over.',
+    return { name:'Make sure you can get back', done:this.gsLoad().link, make:() => ({ text:'There is no password in Dead Ground. Your private return link is the only way back to your army, so do this before you close the game. Press the button to copy your link, then paste it into a note, a text file or an email to yourself. To come back, open that link and you are right where you left off. Do not share it, because anyone who has it can command your army. If you want a backup, add your email under Notifications further down this page, and you can get a new link sent to you if you ever lose this one.',
       btn:'Copy my return link', onBtn:() => { const done = ok => this.gsTick('link', ok ? 'Your return link is copied. Paste it somewhere safe.' : 'Your link could not be copied here. Use the Return link and sign out button near the top of the page.');
         if (navigator.clipboard) navigator.clipboard.writeText(this.linkFor(s.name, s.key || s.resumeKey)).then(() => done(true), () => done(false)); else done(false); },
       alt:'I already saved it', onAlt:() => this.gsTick('link', 'Good.') }) };
@@ -393,13 +394,13 @@ rep("  playable(id, clip, who) {",r"""  // ---- get started ----
     const order = (b, key) => this.run('order', { kind:b.kind, item:b.key, n:b.n }, 'guideStatus', () => { this.gsSave({ [k(key)]:true }); if (this.snd) this.snd.ordered(b.key); });
     const hear = this.snd && this.snd.prefs().voiceOn, talking = hear && this.snd.speaking('officer');
     list.push({ name:'Hear your briefing', done:g[k('brief')], make:() => hear
-      ? { text:'Your officer tells you what happened while you were away. Do this first every time you come back.', btn: talking ? 'Stop' : 'Play my briefing', onBtn:() => this.snd.speak('officer', this.briefing().clips), alt:'Skip this', onAlt:() => this.gsTick(k('brief'), 'Skipped.') }
+      ? { text:'Your officer tells you the big news from while you were away: ground you won or lost, prisoners, and new messages from other players. It takes less than a minute. Do this first every time you come back, so you know what needs your attention. The full story is always in your dispatches, further down this page.', btn: talking ? 'Stop' : 'Play my briefing', onBtn:() => this.snd.speak('officer', this.briefing().clips), alt:'Skip this', onAlt:() => this.gsTick(k('brief'), 'Skipped.') }
       : { text:'Read your dispatches further down this page to see what happened while you were away. Do this first every time you come back.', btn:'I read them', onBtn:() => this.gsTick(k('brief')) } });
     if (!g.link) list.push(this.gsLinkStep());
     if (day === 2) {
       list.push(info('money', 'Check your money', 'You make ' + fmt(e.gross) + ' a day, and your army and buildings cost you ' + fmt(e.up) + ' a day. ' + (e.net < 0
-        ? 'So you are losing ' + fmt(-e.net) + ' a day, and you have ' + fmt(s.money) + ' left. Take a region that pays cash as soon as you can. If you have buildings you are not using, demolish them in Procurement to stop paying for them. If you run out of money, your equipment gets sold for scrap.'
-        : 'That leaves you ' + fmt(e.net) + ' a day to grow with. Always keep a few days of costs in the bank. If you ever run out, your equipment gets sold for scrap.')));
+        ? 'So you are losing ' + fmt(-e.net) + ' a day, and you have ' + fmt(s.money) + ' left. There are two ways to fix that. Take a region that pays cash as soon as you can, because ground is your only steady income. And if you have a building you are not using, demolish it in Procurement so you stop paying for it. Do not let it hit zero, because then your equipment gets sold for scrap. You can check these numbers any time at the top of the page, next to Treasury.'
+        : 'That leaves you ' + fmt(e.net) + ' a day to grow with. Every new squad or building raises what you spend each day, so look at this before you buy anything big. Try to keep about ' + fmt(Math.max(1500, e.up * 3)) + ' in the bank, which is around three days of costs. If you ever run out, your equipment gets sold for scrap. You can check these numbers any time at the top of the page, next to Treasury.')));
       const b = this.gsBuy();
       list.push({ name:'Build a better army', done:g[k('buy')], make:() => b
         ? { text:'An army that mixes soldiers and vehicles fights better than one that is all the same. ' + b.why, btn:'Order ' + b.label + ', ' + fmt(b.cost), onBtn:() => order(b, 'buy'), alt:'Skip this', onAlt:() => this.gsTick(k('buy'), 'Skipped.') }
@@ -425,10 +426,10 @@ rep("  playable(id, clip, who) {",r"""  // ---- get started ----
       list.push({ name:'Plant a spy', done:g[k('spy')] || Object.keys(s.spied).length > 0, make:() => ready && who
         ? { text:'A spy shows you how strong a general is, and makes your attacks on them 15% stronger for the rest of the season. ' + (count(who.name) ? 'Gen. ' + who.name + ' is on your border, so start there.' : 'Gen. ' + who.name + ' is a good one to watch.') + ' It costs ' + fmt(cost) + ' and 8 power points.', btn:'Send a spy to Gen. ' + who.name, onBtn:() => this.run('spy', { target:this.idOf[who.name] }, 'guideStatus', () => this.gsSave({ [k('spy')]:true }), m => this.snd && this.snd.mission('spy', m)), alt:'Skip this', onAlt:() => this.gsTick(k('spy'), 'Skipped.') }
         : { text:'A spy shows you how strong a general is, and makes your attacks on them 15% stronger. You need power level 3, 8 power points and ' + fmt(cost) + '. You are at power level ' + pl + ' with ' + Math.floor(s.points) + ' points' + (s.money > cost + 500 ? '' : ', and money is tight') + '. You earn points every time you attack, so keep fighting and check the Intelligence page in a day or two.', btn:'Got it', onBtn:() => this.gsTick(k('spy')) } });
-      list.push(info('talk', 'Say something to the world', 'Every general in your world can read the message board. Make a friend, brag about a win, or start some trouble. Just keep it clean. When you want to write something, open the Messages page.', { alt:'Open Messages', onAlt:() => { this.gsSave({ [k('talk')]:true }); this.goTab('messages'); } }));
+      list.push(info('talk', 'Say something to the world', 'Every general in your world can read the message board. Make a friend, brag about a win, or start some trouble. Just keep it clean. AI generals will not answer you, but real players will. To write something, open the Messages page, type your message and send it. You can send it to everybody or to one general, but everybody can read it either way.', { alt:'Open Messages', onAlt:() => { this.gsSave({ [k('talk')]:true }); this.goTab('messages'); } }));
     }
     if (day === 5) {
-      list.push(info('score', 'Know how you win', 'When the season ends, your score is 40% ground, 30% money and 30% army. You hold ' + this.mine().length + ' region' + (this.mine().length === 1 ? '' : 's') + ' and ' + fmt(s.money) + ' right now. Keep all three growing, and do not spend everything on just one.'));
+      list.push(info('score', 'Know how you win', 'When the season ends, your score is 40% ground, 30% money and 30% army. You hold ' + this.mine().length + ' region' + (this.mine().length === 1 ? '' : 's') + ' and ' + fmt(s.money) + ' right now. A big army with no ground will not win, and neither will a pile of cash. Early on, put most of your effort into taking ground, because ground pays for everything else.'));
       const d = this.day();
       list.push(info('ahead', 'Know what is coming', (d >= 8 ? 'Enemy special forces can already' : 'From day 8 of the season, enemy special forces can') + ' kidnap your officers. A radio post cuts that risk by 40%. ' + (d >= SPREAD.first ? 'The dead ground is already spreading, so watch' : 'From day ' + SPREAD.first + ', the dead ground starts to spread and swallows a region at a time. Watch') + ' your briefing for contamination warnings, and clean it up from the Dead ground page. Today is day ' + d + ' of the season.'));
       if (s.pushState !== 'on' && !(s.ntEmail && s.ntVerified)) list.push(info('alerts', 'Turn on alerts', 'You can get an alert on this device or by email when you are attacked or when your orders are done. It is under Notifications, further down this page.', { alt:'Open Notifications', onAlt:() => { this.gsSave({ [k('alerts')]:true }); this.setState({ notifyOpen:true }, () => setTimeout(() => { const h = document.getElementById('alerts-h'); if (h) { h.setAttribute('tabindex', '-1'); h.focus(); h.scrollIntoView({ block:'start' }); } }, 60)); } }));
@@ -446,9 +447,25 @@ rep("  playable(id, clip, who) {",r"""  // ---- get started ----
     if (this.snd && this.snd.speaking('officer')) this._heard = true;
     else if (this._heard) { this._heard = false; if (live && day > 1) this.gsSave({ ['d' + day + 'brief']:true }); }
     const list = live ? (day === 1 ? this.gsFirst() : this.gsLater(day)) : [], cur = list.findIndex(x => !x.done), all = cur < 0;
+    // What each waiting step is about, so nobody has to guess what is coming.
+    const ABOUT = {
+      'Order more troops while you wait':'Your first army will be busy for hours, so you use that time to start building the next one. You will get a suggestion for what to buy and what it costs.',
+      'Make sure you can get back':'There is no password in this game. You get a private link, and that link is the only way back to your army. You will copy it and save it somewhere safe.',
+      'Come back for the result':'Attacks take hours of real time. You can close the game and do something else. This step tells you what time your attack will be over and how to find out if you won.',
+      'Take your second region':'A second region usually means more money, and always more places to attack from. If your first attack wins, this one is done for you. If not, you will get another attack ready to go.',
+      'Check your money':'You will see how much your ground pays you every day, how much your army costs you every day, and what to do if you are losing money.',
+      'Build a better army':'Soldiers and vehicles fight better together than alone. You will get a suggestion for what your army is short on and what it costs.',
+      'Attack again':'More ground means more money and a better score. You will get your best target, your odds, and how long it takes.',
+      'Offer a pact':'A pact is a deal with another general not to attack each other. You will get the name of a good general to ask. It costs nothing, and they can say yes or no.',
+      'Build only what you need':'Buildings do useful things, but every one costs you money every day. You will find out if there is one worth having right now.',
+      'Plant a spy':'A spy tells you how strong another general is and makes your attacks on them stronger. You will see who to watch, what it costs, and if you have enough power points yet.',
+      'Say something to the world':'There is a message board that every general in your world can read. This is where you make friends, make deals and talk trash.',
+      'Know how you win':'You will find out how your score is figured when the season ends, and where you stand on ground and money today.',
+      'Know what is coming':'Two dangers show up later in the season: kidnappers who go after your officers, and dead ground that spreads. You will find out when they start and how to protect yourself.',
+      'Turn on alerts':'You can get an alert on your phone or computer, or by email, when somebody attacks you or your orders are done. You will find out where to turn that on.' };
     const steps = list.map((x, i) => { const now = i === cur, d = now ? x.make() : {};
-      return { btn:'', alt:'', text:'', onBtn:() => {}, onAlt:() => {}, ...d, now, title:'Step ' + (i + 1) + (x.done ? ', done: ' : now ? ', do this now: ' : ', later: ') + x.name,
-        color: now ? '#e8e0d6' : '#8f8375', style:'display:flex; flex-direction:column; gap:10px; padding:' + (now ? '14px 16px; border:1px solid #3b5670; background:#0f1620' : '2px 0') }; });
+      return { btn:'', alt:'', text:'', onBtn:() => {}, onAlt:() => {}, ...d, now, about: x.done || now ? '' : (ABOUT[x.name] || ''), title:'Step ' + (i + 1) + (x.done ? ', done: ' : now ? ', do this now: ' : ', later: ') + x.name,
+        color: now ? '#e8e0d6' : '#8f8375', style:'display:flex; flex-direction:column; gap:' + (now ? 10 : 4) + 'px; padding:' + (now ? '14px 16px; border:1px solid #3b5670; background:#0f1620' : '2px 0') }; });
     const show = live && g.hidden !== day, open = s.gsBookDay;
     return { gsShow:show, gsTucked:live && !show, gsOpen:!all, gsSteps:steps, guideStatus:s.guideStatus || '', _gsQuiet:show && day === 1 && !g.attacked,
       gsTitle:'Get started, day ' + day + ' of 5: ' + book[day - 1].title, gsShowLabel:'Show my day ' + day + ' instructions', gsHideLabel:'Hide these instructions',

@@ -9,7 +9,7 @@ try:
   G=lambda:g.locator('section[aria-labelledby=gs-h]'); T=lambda n:g.get_by_role('button',name=n,exact=True)
   L=lambda:g.evaluate('window.DG_SOUND_LOG.splice(0)'); F=lambda:g.evaluate('(document.activeElement.innerText||"").split("\\n")[0].slice(0,60)')
   ready=lambda:(g.wait_for_selector('#st-panel',timeout=30000),time.sleep(1.2))
-  g.goto('http://localhost:8123/'); ready(); print('established player guide:',G().count(),T('Skip ahead one day').count())
+  g.goto('http://localhost:8123/'); ready(); pass
   for start in sys.argv[1:]:
     T('Be a brand new player, %s start'%start).click(); time.sleep(1.5); ready()
     for day in range(1,7):
