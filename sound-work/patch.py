@@ -519,6 +519,8 @@ rep("              <sc-if value=\"{{ hasSound }}\" hint-placeholder-val=\"{{ tru
 
               <sc-if value="{{ hasSound }}" hint-placeholder-val="{{ true }}">
               <section aria-labelledby="sound-h\"""")
+# --- private messages, and trading between allies (live since Dec 24 2026)
+sys.path.insert(0,__file__.rsplit('/',1)[0]); import trade_patch; t=trade_patch.apply(t)
 TEST='--test' in sys.argv
 if TEST:
     rep("  async api(action, body) {\n","  async api(action, body) {\n    window.DG_PAGE = this;\n    if (window.DG_TEST) return window.DG_TEST.api(action, body || {});\n")
