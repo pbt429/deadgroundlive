@@ -2,7 +2,8 @@
 (function () {
   const BASE = '/art/', KEY = 'deadground.motion';
   const CLIPS = {
-    kidnap_won: { file:'kidnap-won', secs:7, name:'Kidnapping clip', text:'Night in the courtyard of a ruined headquarters. Your soldiers rush a captured enemy officer to a black helicopter and haul him aboard as the dust starts to fly.' }
+    kidnap_won: { file:'kidnap-won', secs:7, name:'Kidnapping clip', text:'Night in the courtyard of a ruined headquarters. Your soldiers rush a captured enemy officer to a black helicopter and haul him aboard as the dust starts to fly.' },
+    kidnap_lost: { file:'kidnap-lost', secs:5.5, name:'Failed kidnapping clip', text:'Your soldiers hide in the rubble outside an enemy headquarters at night. The officer is hurried inside, the steel doors shut, and a searchlight catches your team in the open. They run for cover as smoke fills the courtyard.' }
   };
   const TITLE = 'A lone general in a long coat stands on a broken rooftop with his back to you, looking out over a ruined city at dusk. A torn flag blows beside him, fires burn below, and a searchlight sweeps the ruins.';
   let pref = null, listeners = [], host = null, showing = null;

@@ -167,7 +167,10 @@
     el('p', 'This is a practice world, and it starts you off as a brand new player. Nothing here touches World 1 or your real army. Press a button to make something happen, and the game reacts within about two seconds.').style.margin = '0 0 8px';
     const pics = el('div'); pics.style.cssText = 'margin:0 0 6px'; el('h3', 'New pictures', pics).style.cssText = 'font-size:15px;margin:0';
     btn('See the title screen', () => { sessionStorage.setItem('dg.title', '1'); location.reload(); }, pics);
-    btn('See the kidnapping clip', () => { const g = window.DG_PAGE; g.goTab('intel'); setTimeout(() => { const t = 'Kidnap officer against Gen. Kaur succeeded. Prisoner taken, $2,750 in ransom.'; Promise.resolve(window.DGSound.mission('kidnap', t)).then(() => g.setState({ intelStatus:t })); }, 700); }, pics);
+    const clip = t => () => { const g = window.DG_PAGE; g.goTab('intel'); g.setState({ intelStatus:'' }); setTimeout(() => { Promise.resolve(window.DGSound.mission('kidnap', t)).then(() => g.setState({ intelStatus:t })); }, 700); };
+    btn('See the kidnapping clip, it works', clip('Kidnap officer against Gen. Kaur succeeded. Prisoner taken, $2,750 in ransom.'), pics);
+    btn('See the kidnapping clip, it fails and the team gets out', clip('Kidnap officer against Gen. Kaur was compromised. The detachment got out intact.'), pics);
+    btn('See the kidnapping clip, it fails and the team is lost', clip('Kidnap officer against Gen. Kaur was compromised. The detachment did not come back.'), pics);
     const ul = el('ul'); ul.style.cssText = 'list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap';
     const st = document.createElement('p'); st.setAttribute('role', 'status'); st.style.cssText = 'margin:8px 0 0;min-height:21px;color:#c49b2f';
     Object.keys(SCENES).forEach(k => btn(SCENES[k][0], () => { SCENES[k][1](); save(); st.textContent = ''; setTimeout(() => { st.textContent = k === 'quiet' ? 'News cleared.' : 'Done.'; if (k === 'quiet') location.reload(); }, 50); }, el('li', '', ul)));

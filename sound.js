@@ -152,7 +152,7 @@
     if (!steps.length) return;
     const c = ctx(); if (!c) return;
     if (c.state !== 'running') { waiting = { steps, at:Date.now() }; return; }
-    if (!wait) { stopVoice(); if (call && call.order) stopCall(); queue.unshift({ steps, order:true, cue, film, cueAt: film ? steps.length - 1 : Math.min(1, steps.length - 1) }); if (call) { if (!call.cue) queue.push({ steps:call.steps, order:false }); stopCall(); } }
+    if (!wait) { stopVoice(); if (call && call.order) stopCall(); queue.unshift({ steps, order:true, cue, film, cueAt: film ? steps.length - 1 - (film.after || 0) : Math.min(1, steps.length - 1) }); if (call) { if (!call.cue) queue.push({ steps:call.steps, order:false }); stopCall(); } }
     else queue.push({ steps, order:false });
     nextCall();
   }
@@ -202,12 +202,13 @@
     EVENTS.forEach(e => { if (items.some(l => e[1](l))) hit.push(e); });
     return hit;
   }
-  // A mission with a clip: the start line, the helicopter while the clip runs, then the result as it ends. Skipping goes straight to the result.
-  function withClip(art, clip, line) {
-    const won = line('won', 0.3), skip = () => { stopCall(); callOut([won]); };
-    if (!prefs.voiceOn || !ctx() || ac.state !== 'running') { if (prefs.fxOn) callOut([['fx', 'helicopter']]); return art.play(clip, stopCall); }
-    return new Promise(go => { let begun = false; const film = () => { if (!begun) { begun = true; art.play(clip, skip); } }, t = setTimeout(() => { film(); go(); }, 11000);
-      callOut([line('start', prefs.fxOn ? 0.3 : 4.6), ['fx', 'helicopter', 0.3], won], false, () => { clearTimeout(t); go(); }, film); });
+  // A mission with a clip: the start line, the clip's own sound while it runs, then the result as it ends. Skipping goes straight to the result.
+  const CLIP_SOUND = { kidnap_won:'helicopter', kidnap_lost:'alarm' };
+  function withClip(art, clip, result, begin) {
+    const noise = ['fx', CLIP_SOUND[clip], 0.3], skip = () => { stopCall(); callOut(result); };
+    if (!prefs.voiceOn || !ctx() || ac.state !== 'running') { if (prefs.fxOn) callOut([noise]); return art.play(clip, stopCall); }
+    return new Promise(go => { let begun = false; const film = () => { if (!begun) { begun = true; art.play(clip, skip); } }; film.after = result.length - 1; const t = setTimeout(() => { film(); go(); }, 11000);
+      callOut([begin, noise, ...result], false, () => { clearTimeout(t); go(); }, film); });
   }
   window.DGSound = {
     prefs: () => Object.assign({}, prefs),
@@ -243,7 +244,7 @@
         if (!steps) return Promise.resolve();
       } else steps = [line('start', 1.4), line('won')];
       const art = window.DGArt, clip = op + '_' + (/ succeeded\./.test(status) ? 'won' : 'lost');
-      if (covert && art && art.has(clip)) return withClip(art, clip, line);
+      if (covert && art && art.has(clip)) return withClip(art, clip, steps.slice(1), line('start', prefs.fxOn ? 0.3 : art.seconds(clip) - 2.4));
       if (!prefs.voiceOn || !ctx() || ac.state !== 'running') { callOut(steps); return Promise.resolve(); }
       return new Promise(go => { const t = setTimeout(go, 8000); callOut(steps, false, () => { clearTimeout(t); go(); }); });
     },
