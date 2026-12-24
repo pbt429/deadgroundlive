@@ -492,14 +492,41 @@ rep("  playable(id, clip, who) {",r"""  // ---- get started ----
 rep("      ...this.soundVals(),\n","      ...this.soundVals(), ...this.gsVals(),\n")
 # keep the advice cards out of a newcomer's way until the first attack
 rep("        return out.slice(0,5);\n","        return (this.gsVals()._gsQuiet ? out.filter(a => a.tag === 'Dead ground') : out).slice(0,5);\n")
+# --- pictures: moving title screen, mission clips, one switch for movement
+a=t.index('        <div style="display:flex; flex-direction:column; gap:8px">\n          <h1 style="margin:0; font-family:\'Courier Prime\',monospace; font-size:30px'); b=t.index('        </div>\n',a)+len('        </div>\n')
+M='      <main style="width:100%; max-width:520px; display:flex; flex-direction:column; gap:26px">\n'
+i=t.rindex(M,0,a); pre='    <div style="min-height:100vh; display:flex; align-items:center; justify-content:center; padding:40px 24px">\n'
+j=t.rindex(pre,0,i); assert t[j+len(pre):i]=='' and t[i+len(M):a]==''
+HERO="""    <main style="min-height:100vh; display:flex; flex-direction:column; align-items:center">
+      <div style="position:relative; width:100%; height:clamp(340px, 56vw, 86vh); overflow:hidden; background:#14100d">
+        <div style="position:absolute; z-index:2; top:clamp(24px, 6vw, 84px); left:clamp(20px, 6vw, 110px); right:20px; display:flex; flex-direction:column; gap:12px; text-shadow:0 2px 8px #000">
+          <h1 style="margin:0; font-family:'Courier Prime',monospace; font-size:clamp(32px, 5.6vw, 92px); line-height:1.05; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:#e8e0d6">Dead Ground</h1>
+          <p style="margin:0; font-family:'Courier Prime',monospace; font-size:clamp(13px, 1.7vw, 24px); letter-spacing:0.05em; color:#dcb84e">A Sound Force Games title</p>
+          <p style="margin:0; max-width:min(34em, 50vw); font-family:'Courier Prime',monospace; font-size:clamp(12px, 1.2vw, 15px); line-height:1.5; letter-spacing:0.06em; color:#e8e0d6">Season {{ seasonNo }} \u00b7 {{ seasonDaysText }} days \u00b7 twenty-four regions still worth holding</p>
+        </div>
+        <dg-title></dg-title>
+      </div>
+      <div style="box-sizing:border-box; width:100%; max-width:568px; padding:28px 24px 48px; display:flex; flex-direction:column; gap:26px">
+"""
+e=t.index('      </main>\n    </div>\n',b)
+t=t[:j]+HERO+t[b:e].lstrip('\n')+'      </div>\n    </main>\n'+t[e+len('      </main>\n    </div>\n'):]
+a='color:#c49b2f; min-height:19px">{{ intelStatus }}</p>\n'
+rep(a,a+'              <dg-clip></dg-clip>\n')
+rep("              <sc-if value=\"{{ hasSound }}\" hint-placeholder-val=\"{{ true }}\">\n              <section aria-labelledby=\"sound-h\"","""              <section aria-labelledby="motion-h" style="border:1px solid #33291f; background:#1a1613; padding:16px 18px; display:flex; flex-direction:column; gap:12px">
+                <h3 id="motion-h" style="margin:0; """+HEAD+"""; color:#9a8d7f">Pictures</h3>
+                <dg-motion></dg-motion>
+              </section>
+
+              <sc-if value="{{ hasSound }}" hint-placeholder-val="{{ true }}">
+              <section aria-labelledby="sound-h\"""")
 TEST='--test' in sys.argv
 if TEST:
-    rep("  async api(action, body) {\n","  async api(action, body) {\n    if (window.DG_TEST) return window.DG_TEST.api(action, body || {});\n")
+    rep("  async api(action, body) {\n","  async api(action, body) {\n    window.DG_PAGE = this;\n    if (window.DG_TEST) return window.DG_TEST.api(action, body || {});\n")
     rep("  async notifyApi(action, body) {\n","  async notifyApi(action, body) {\n    if (window.DG_TEST) return window.DG_TEST.notify(action, body || {});\n")
     rep("this._tick = setInterval(() => this.refresh(), 60000);","this._tick = setInterval(() => this.refresh(), window.DG_TEST ? 1500 : 60000);")
 L[k]=json.dumps(t,ensure_ascii=False).replace('</','<\\u002F')
 o='\n'.join(L)
-s='  <script src="/sound.js"></script>\n'+('  <script src="/sound-test.js"></script>\n  <meta name="robots" content="noindex">\n' if TEST else '')
+s='  <script src="/art.js"></script>\n  <script src="/sound.js"></script>\n'+('  <script src="/sound-test.js"></script>\n  <meta name="robots" content="noindex">\n' if TEST else '')
 assert o.count('  <noscript>\n    <style>#__bundler')==1
 o=o.replace('  <noscript>\n    <style>#__bundler',s+'  <noscript>\n    <style>#__bundler')
 open(P,'w').write(o); print('ok',len(t))

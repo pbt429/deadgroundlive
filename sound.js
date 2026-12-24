@@ -147,23 +147,25 @@
     if (call) { const c = call; call = null; clearTimeout(c.timer); if (c.cue) c.cue(); c.src.forEach(s => { s.onended = null; try { s.stop(); } catch (e) {} }); }
   }
   // cue: called when the last step starts, so the page can hold a result back until the officer says it.
-  function callOut(steps, wait, cue) {
+  function callOut(steps, wait, cue, film) {
     steps = steps.filter(x => x[1] && (x[0] === 'fx' ? prefs.fxOn : prefs.voiceOn));
     if (!steps.length) return;
     const c = ctx(); if (!c) return;
     if (c.state !== 'running') { waiting = { steps, at:Date.now() }; return; }
-    if (!wait) { stopVoice(); if (call && call.order) stopCall(); queue.unshift({ steps, order:true, cue, cueAt:Math.min(1, steps.length - 1) }); if (call) { if (!call.cue) queue.push({ steps:call.steps, order:false }); stopCall(); } }
+    if (!wait) { stopVoice(); if (call && call.order) stopCall(); queue.unshift({ steps, order:true, cue, film, cueAt: film ? steps.length - 1 : Math.min(1, steps.length - 1) }); if (call) { if (!call.cue) queue.push({ steps:call.steps, order:false }); stopCall(); } }
     else queue.push({ steps, order:false });
     nextCall();
   }
   function nextCall() {
     if (call || voice || !queue.length) return;
     const q = queue.shift(), mine = call = { steps:q.steps, order:q.order, cue:q.cue, src:[] };
+    const film = q.film;
     const done = () => { if (call === mine) { if (mine.cue) mine.cue(); call = null; nextCall(); } };
     Promise.all(q.steps.map(x => load(x[1]).catch(() => null))).then(bufs => {
       if (call !== mine) return;
       if (playing) { try { playing.stop(); } catch (e) {} playing = null; }
       let at = ac.currentTime + 0.03;
+      if (film) film();
       bufs.forEach((b, i) => { if (b) { const len = /^geiger/.test(q.steps[i][1]) ? Math.min(4, b.duration) : 0; mine.src.push(start(b, q.steps[i][0], at, len)); if (mine.cue && i === q.cueAt) mine.timer = setTimeout(mine.cue, (at - ac.currentTime) * 1000); at += (len || b.duration) + (q.steps[i][2] || 0.1); } });
       if (!mine.src.length) return done();
       log(q.steps.map(x => x[1]).join('>'));
@@ -200,6 +202,13 @@
     EVENTS.forEach(e => { if (items.some(l => e[1](l))) hit.push(e); });
     return hit;
   }
+  // A mission with a clip: the start line, the helicopter while the clip runs, then the result as it ends. Skipping goes straight to the result.
+  function withClip(art, clip, line) {
+    const won = line('won', 0.3), skip = () => { stopCall(); callOut([won]); };
+    if (!prefs.voiceOn || !ctx() || ac.state !== 'running') { if (prefs.fxOn) callOut([['fx', 'helicopter']]); return art.play(clip, stopCall); }
+    return new Promise(go => { let begun = false; const film = () => { if (!begun) { begun = true; art.play(clip, skip); } }, t = setTimeout(() => { film(); go(); }, 11000);
+      callOut([line('start', prefs.fxOn ? 0.3 : 4.6), ['fx', 'helicopter', 0.3], won], false, () => { clearTimeout(t); go(); }, film); });
+  }
   window.DGSound = {
     prefs: () => Object.assign({}, prefs),
     set(k, v) {
@@ -233,6 +242,8 @@
           : / has signed\./.test(status) ? [line('start', 1.4), line('won')] : / declined\./.test(status) ? [line('start', 1.4), line('lost')] : null;
         if (!steps) return Promise.resolve();
       } else steps = [line('start', 1.4), line('won')];
+      const art = window.DGArt, clip = op + '_' + (/ succeeded\./.test(status) ? 'won' : 'lost');
+      if (covert && art && art.has(clip)) return withClip(art, clip, line);
       if (!prefs.voiceOn || !ctx() || ac.state !== 'running') { callOut(steps); return Promise.resolve(); }
       return new Promise(go => { const t = setTimeout(go, 8000); callOut(steps, false, () => { clearTimeout(t); go(); }); });
     },

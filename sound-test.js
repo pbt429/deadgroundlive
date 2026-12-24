@@ -135,6 +135,7 @@
         w.runs.pact = (w.runs.pact || 0) + 1; const yes = w.runs.pact % 2 === 1; if (yes) al.push(b.target); save();
         return { status:g + (yes ? ' has signed. Shared intelligence, mutual defence and pooled fuel are in effect.' : ' declined.') }; }
       if (action === 'breakPact') { w.allies = (w.allies || []).filter(x => x !== b.target); (w.broken = w.broken || []).push(b.target); save(); return { status:'Pact with Gen. ' + NAME[b.target] + ' broken. In the real game this costs 30% of your power points.' }; }
+      if (action === 'join') return { key:'soundtest' };
       if (action === 'buyFuel') return { status:b.n + ' fuel ordered, in the practice world only.' };
       if (action === 'launch') {
         const r = w.regions.find(x => x.id === b.targetId), a = {}; let n = 0;
@@ -148,7 +149,12 @@
       return { status:'That order is switched off in the sound test.' };
     }
   };
-  try { localStorage.setItem('deadground.key', 'soundtest'); } catch (e) {}
+  // One look at the title screen: the page opens as if nobody had signed up here.
+  let title = false; try { title = sessionStorage.getItem('dg.title') === '1'; sessionStorage.removeItem('dg.title'); } catch (e) {}
+  try { if (title) localStorage.removeItem('deadground.key'); else localStorage.setItem('deadground.key', 'soundtest'); } catch (e) {}
+  if (title) setTimeout(function bar() { if (document.getElementById('st-bar') || !document.querySelector('dg-title')) { if (!document.getElementById('st-bar')) setTimeout(bar, 300); return; }
+    const d = document.createElement('div'); d.id = 'st-bar'; d.style.cssText = 'background:#10202c;padding:10px 20px'; const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Test copy: go back to the practice world';
+    b.style.cssText = 'padding:9px 13px;font:13px sans-serif;background:#1f2a38;color:#cfe3fb;border:1px solid #5f9fe8;cursor:pointer'; b.onclick = () => location.reload(); d.appendChild(b); document.body.appendChild(d); document.title = 'Dead Ground title screen test'; }, 300);
 
   // The test controls sit above the game.
   function panel() {
@@ -159,6 +165,9 @@
     const btn = (label, fn, parent) => { const b = el('button', label, parent); b.type = 'button'; b.style.cssText = 'margin:4px 8px 4px 0;padding:9px 13px;font:13px sans-serif;background:#1f2a38;color:#cfe3fb;border:1px solid #5f9fe8;cursor:pointer'; b.onclick = fn; return b; };
     const h = el('h2', 'Test controls'); h.id = 'st-h'; h.style.cssText = 'font-size:17px;margin:0 0 6px';
     el('p', 'This is a practice world, and it starts you off as a brand new player. Nothing here touches World 1 or your real army. Press a button to make something happen, and the game reacts within about two seconds.').style.margin = '0 0 8px';
+    const pics = el('div'); pics.style.cssText = 'margin:0 0 6px'; el('h3', 'New pictures', pics).style.cssText = 'font-size:15px;margin:0';
+    btn('See the title screen', () => { sessionStorage.setItem('dg.title', '1'); location.reload(); }, pics);
+    btn('See the kidnapping clip', () => { const g = window.DG_PAGE; g.goTab('intel'); setTimeout(() => { const t = 'Kidnap officer against Gen. Kaur succeeded. Prisoner taken, $2,750 in ransom.'; Promise.resolve(window.DGSound.mission('kidnap', t)).then(() => g.setState({ intelStatus:t })); }, 700); }, pics);
     const ul = el('ul'); ul.style.cssText = 'list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap';
     const st = document.createElement('p'); st.setAttribute('role', 'status'); st.style.cssText = 'margin:8px 0 0;min-height:21px;color:#c49b2f';
     Object.keys(SCENES).forEach(k => btn(SCENES[k][0], () => { SCENES[k][1](); save(); st.textContent = ''; setTimeout(() => { st.textContent = k === 'quiet' ? 'News cleared.' : 'Done.'; if (k === 'quiet') location.reload(); }, 50); }, el('li', '', ul)));
