@@ -128,9 +128,11 @@
   // Plays one or more voice clips in a row. Pressing the same button again stops it.
   function speak(id, names) {
     if (voice && voice.id === id) { stopVoice(); return; }
-    stopVoice(); stopCall(); queue = [];
+    stopVoice(); stopCall(); queue = []; waiting = null;
     const c = ctx(); if (!c) return;
     const run = voiceRun;
+    // Hold the floor from the moment it is asked for, so nothing else starts while the recordings load.
+    voice = { id, src:[] }; levels(); changed();
     if (playing) { try { playing.stop(); } catch (e) {} playing = null; }
     Promise.all([c.resume(), ...names.map(load)]).then(r => {
       if (run !== voiceRun) return;
@@ -138,7 +140,7 @@
       r.slice(1).forEach(b => { src.push(start(b, 'voice', at)); at += b.duration + 0.25; });
       voice = { id, src }; log(names.join('+')); levels(); changed();
       src[src.length - 1].onended = () => { if (run === voiceRun) { voice = null; levels(); changed(); nextCall(); } };
-    }).catch(() => {});
+    }).catch(() => { if (run === voiceRun) stopVoice(); });
   }
   // Call-outs: the officer and the effects one after another, never on top of each other.
   // An order speaks right away. News waits for whatever is being said to finish.
@@ -236,15 +238,22 @@
       if (!prefs.voiceOn || !ctx() || ac.state !== 'running') { callOut(steps); return Promise.resolve(); }
       return new Promise(go => { const t = setTimeout(go, 8000); callOut(steps, false, () => { clearTimeout(t); go(); }); });
     },
+    // How your own attacks and expeditions went, as officer lines. The briefing uses these too.
+    results(items) {
+      const war = [], teams = [];
+      if (items.some(WON)) war.push('officer_victory');
+      if (items.some(FAILED)) war.push('officer_failed');
+      if (items.some(LOST_TEAM)) teams.push('officer_expedition_lost');
+      if (items.some(EMPTY)) teams.push('officer_expedition_empty');
+      if (items.some(FOUND)) teams.push('officer_expedition_found');
+      return { war, teams };
+    },
     // One effect for a batch of news, the most serious thing in it, then the officer on how your own attacks and expeditions went.
-    news(items) {
-      const h = worst(items).find(e => e[2]), steps = [];
+    // When the page has just been opened the officer keeps quiet: his briefing covers all of it.
+    news(items, opening) {
+      const h = worst(items).find(e => e[2]), steps = [], r = this.results(items);
       if (h) steps.push(['fx', h[2]]);
-      if (items.some(FAILED)) steps.push(['voice', 'officer_failed']);
-      if (items.some(WON)) steps.push(['voice', 'officer_victory']);
-      if (items.some(LOST_TEAM)) steps.push(['voice', 'officer_expedition_lost']);
-      if (items.some(EMPTY)) steps.push(['voice', 'officer_expedition_empty']);
-      if (items.some(FOUND)) steps.push(['voice', 'officer_expedition_found']);
+      if (!opening) r.war.concat(r.teams).forEach(n => steps.push(['voice', n]));
       callOut(steps, true);
     },
     // The recording for a general's line, or null if there isn't one.
