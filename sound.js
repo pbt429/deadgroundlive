@@ -69,6 +69,10 @@
     ['took','held','lost'].forEach(k => LINES[g][k].forEach((t, i) =>
       MATCH[g].push([new RegExp('^' + plain(t).split('{r}').map(esc).join('.{2,40}') + '$'), g.toLowerCase() + '_' + k + (i + 1)]))); });
 
+  // What the generals say about each other when we listen in. The names and regions stay in the written line.
+  const OVERHEARD = [[/^.+ is mine now\. Do not send boys after it\.$/, 'mine'], [/^Tell .+ to stop wasting shells on .+\.$/, 'shells'],
+    [/^.+ hit us at .+ and bounced\. Log it and move on\.$/, 'bounced'], [/^You will need more than that for .+\.$/, 'more']];
+
   let ac = null, out = {}, cache = {}, voice = null, voiceRun = 0, bgNodes = null, waiting = null, listeners = [];
   let prefs = Object.assign({}, DEFAULTS);
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
@@ -125,19 +129,20 @@
     if (voice) { voice.src.forEach(s => { try { s.stop(); } catch (e) {} }); }
     const was = voice; voice = null; levels(); if (was) { changed(); setTimeout(nextCall, 0); }
   }
-  // Plays one or more voice clips in a row. Pressing the same button again stops it.
+  // Plays one or more clips in a row: a name is a voice recording, 'fx:name' is a sound effect. Pressing the same button again stops it.
   function speak(id, names) {
     if (voice && voice.id === id) { stopVoice(); return; }
     stopVoice(); stopCall(); queue = []; waiting = null;
     const c = ctx(); if (!c) return;
+    names = names.filter(n => prefs.fxOn || !/^fx:/.test(n));
     const run = voiceRun;
     // Hold the floor from the moment it is asked for, so nothing else starts while the recordings load.
     voice = { id, src:[] }; levels(); changed();
     if (playing) { try { playing.stop(); } catch (e) {} playing = null; }
-    Promise.all([c.resume(), ...names.map(load)]).then(r => {
+    Promise.all([c.resume(), ...names.map(n => /^fx:/.test(n) ? load(n.slice(3)).catch(() => null) : load(n))]).then(r => {
       if (run !== voiceRun) return;
       let at = c.currentTime + 0.05; const src = [];
-      r.slice(1).forEach(b => { src.push(start(b, 'voice', at)); at += b.duration + 0.25; });
+      r.slice(1).forEach((b, i) => { if (!b) return; const isFx = /^fx:/.test(names[i]); src.push(start(b, isFx ? 'fx' : 'voice', at)); at += b.duration + (isFx ? 0.1 : 0.25); });
       voice = { id, src }; log(names.join('+')); levels(); changed();
       src[src.length - 1].onended = () => { if (run === voiceRun) { voice = null; levels(); changed(); nextCall(); } };
     }).catch(() => { if (run === voiceRun) stopVoice(); });
@@ -263,9 +268,13 @@
       return hit ? hit[1] : null;
     },
     radioIn(text) {
-      const m = /^Radio, Gen\. ([A-Za-z]+): [\u201c"](.*)[\u201d"]$/.exec(text || '');
-      const clip = m && this.lineFor(m[1], m[2]);
-      return clip ? { general:m[1], clip } : null;
+      const t = text || '';
+      let m = /^Radio, Gen\. ([A-Za-z]+): [\u201c"](.*)[\u201d"]$/.exec(t);
+      if (m) { const clip = this.lineFor(m[1], m[2]); return clip ? { general:m[1], clip } : null; }
+      m = /^Overheard(?: on an open channel)?, Gen\. ([A-Za-z]+)(?: to Gen\. .+?|[\u2019']s staff net)?: [\u201c"](.*)[\u201d"]$/.exec(t);
+      if (m) { const hit = LINES[m[1]] && OVERHEARD.find(o => o[0].test(m[2])); return hit ? { general:m[1], clip:m[1].toLowerCase() + '_over_' + hit[1] } : null; }
+      m = /^Overheard, Gen\. (.+?[\u2019']s (engineers|salvage team)): [\u201c"]/.exec(t);
+      return m ? { general:m[1], clip:m[2] === 'engineers' ? 'crew_engineers' : 'crew_salvage' } : null;
     },
     speak
   };
