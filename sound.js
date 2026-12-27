@@ -70,8 +70,18 @@
       MATCH[g].push([new RegExp('^' + plain(t).split('{r}').map(esc).join('.{2,40}') + '$'), g.toLowerCase() + '_' + k + (i + 1)]))); });
 
   // What the generals say about each other when we listen in. The names and regions stay in the written line.
-  const OVERHEARD = [[/^.+ is mine now\. Do not send boys after it\.$/, 'mine'], [/^Tell .+ to stop wasting shells on .+\.$/, 'shells'],
-    [/^.+ hit us at .+ and bounced\. Log it and move on\.$/, 'bounced'], [/^You will need more than that for .+\.$/, 'more']];
+  const OVERHEARD = [[/^(.+) is mine now\. Do not send boys after it\.$/, 'mine'], [/^Tell (.+) to stop wasting shells on (.+)\.$/, 'shells'],
+    [/^(.+) hit us at (.+) and bounced\. Log it and move on\.$/, 'bounced'], [/^You will need more than that for (.+)\.$/, 'more']];
+
+  // Overheard messages are put together from pieces in the general's own voice, so the names and regions are spoken.
+  // A general who has no pieces yet falls back to the plain recording of the line.
+  const PIECED = ['Brandt','Moreau','Okafor','Ishikawa','Lindqvist'], PLACES = {"Northern Reach":"northern_reach","The Ashlands":"ashlands","Gulf Corridor":"gulf_corridor","Andine Shelf":"andine_shelf","Verdant Basin":"verdant_basin","Southern Cone":"southern_cone","Atlantic Rim":"atlantic_rim","Iron Marches":"iron_marches","Boreal Watch":"boreal_watch","Tessarine Plain":"tessarine_plain","The Meridian":"the_meridian","Siberian Waste":"siberian_waste","Anatolian Gate":"anatolian_gate","Sand Sea Dominion":"sand_sea","Maghreb Line":"maghreb_line","Sahel Dust Belt":"sahel_dust","Equatorial Green":"equatorial_green","Cape Reserve":"cape_reserve","Steppe Khanate":"steppe_khanate","Han Basin":"han_basin","Indus Delta":"indus_delta","Monsoon Archipelago":"monsoon_arch","Pacific Marches":"pacific_marches","Southern Continent":"southern_continent"};
+  function pieced(who, kind, line, to) {
+    const m = OVERHEARD.find(o => o[1] === kind)[0].exec(line), n = x => LINES[x] ? 'n_' + x.toLowerCase() : null, r = x => PLACES[x] ? 'r_' + PLACES[x] : null;
+    const say = kind === 'mine' ? [r(m[1]), 'c_mine'] : kind === 'shells' ? ['c_tell', n(m[1]), 'c_shells', r(m[2])] : kind === 'bounced' ? [n(m[1]), 'c_hit', r(m[2]), 'c_bounced'] : ['c_more', r(m[1])];
+    if (to) say.unshift(n(to), '_');
+    return PIECED.indexOf(who) >= 0 && say.every(Boolean) ? 'over:' + who.toLowerCase() + '|' + say.join('|') : null;
+  }
 
   let ac = null, out = {}, cache = {}, voice = null, voiceRun = 0, bgNodes = null, waiting = null, listeners = [];
   let prefs = Object.assign({}, DEFAULTS);
@@ -94,7 +104,26 @@
     out.voice.gain.setTargetAtTime(prefs.voiceOn ? gainOf(prefs.voice) : 0, t, 0.03);
     out.bg.gain.setTargetAtTime(prefs.bgOn ? gainOf(prefs.bg) * duck : 0, t, 0.25);
   }
+  function edges(b) {   // where the sound really starts and stops
+    const x = b.getChannelData(0); let i = 0, j = x.length - 1;
+    while (i < j && Math.abs(x[i]) < 0.01) i++; while (j > i && Math.abs(x[j]) < 0.01) j--;
+    const pad = Math.round(b.sampleRate * 0.012); return [Math.max(0, i - pad), Math.min(x.length, j + pad)];
+  }
+  // One radio message out of its pieces: a click, the words over steady low static, a click.
+  function assemble(name) {
+    const p = name.slice(5).split('|'), who = p.shift();
+    return Promise.all([load('over_bed'), load('over_click'), ...p.map(k => k === '_' ? null : load(who + '_' + k))]).then(([bed, click, ...words]) => {
+      const sr = bed.sampleRate, spot = []; let at = click.length + Math.round(sr * 0.2);
+      words.forEach(b => { if (!b) { at += Math.round(sr * 0.3); return; } const e = edges(b); spot.push([b, e, at]); at += e[1] - e[0] + Math.round(sr * 0.07); });
+      const stop = at + Math.round(sr * 0.2), o = ac.createBuffer(1, stop + click.length, sr), y = o.getChannelData(0), n = bed.getChannelData(0), c = click.getChannelData(0);
+      for (let i = click.length; i < stop; i++) y[i] = n[i % n.length];
+      spot.forEach(([b, e, t]) => { const x = b.getChannelData(0); for (let i = e[0]; i < e[1]; i++) y[t + i - e[0]] += x[i]; });
+      for (let i = 0; i < c.length; i++) { y[i] = c[i]; y[stop + i] = c[i]; }
+      return o;
+    });
+  }
   function load(name) {
+    if (/^over:/.test(name)) return cache[name] || (cache[name] = assemble(name).catch(e => { delete cache[name]; throw e; }));
     if (!cache[name]) cache[name] = fetch(BASE + name + '.mp3').then(r => { if (!r.ok) throw new Error('missing ' + name); return r.arrayBuffer(); })
       .then(b => new Promise((ok, no) => ctx().decodeAudioData(b, ok, no)))
       .catch(e => { delete cache[name]; throw e; });
@@ -130,7 +159,8 @@
     const was = voice; voice = null; levels(); if (was) { changed(); setTimeout(nextCall, 0); }
   }
   // Plays one or more clips in a row: a name is a voice recording, 'fx:name' is a sound effect. Pressing the same button again stops it.
-  function speak(id, names) {
+  // spare: a recording to use if the first can't be put together.
+  function speak(id, names, spare) {
     if (voice && voice.id === id) { stopVoice(); return; }
     stopVoice(); stopCall(); queue = []; waiting = null;
     const c = ctx(); if (!c) return;
@@ -139,7 +169,7 @@
     // Hold the floor from the moment it is asked for, so nothing else starts while the recordings load.
     voice = { id, src:[] }; levels(); changed();
     if (playing) { try { playing.stop(); } catch (e) {} playing = null; }
-    Promise.all([c.resume(), ...names.map(n => /^fx:/.test(n) ? load(n.slice(3)).catch(() => null) : load(n))]).then(r => {
+    Promise.all([c.resume(), ...names.map(n => /^fx:/.test(n) ? load(n.slice(3)).catch(() => null) : load(n).catch(e => { if (!spare) throw e; return load(spare); }))]).then(r => {
       if (run !== voiceRun) return;
       let at = c.currentTime + 0.05; const src = [];
       r.slice(1).forEach((b, i) => { if (!b) return; const isFx = /^fx:/.test(names[i]); src.push(start(b, isFx ? 'fx' : 'voice', at)); at += b.duration + (isFx ? 0.1 : 0.25); });
@@ -271,10 +301,12 @@
       const t = text || '';
       let m = /^Radio, Gen\. ([A-Za-z]+): [\u201c"](.*)[\u201d"]$/.exec(t);
       if (m) { const clip = this.lineFor(m[1], m[2]); return clip ? { general:m[1], clip } : null; }
-      m = /^Overheard(?: on an open channel)?, Gen\. ([A-Za-z]+)(?: to Gen\. .+?|[\u2019']s staff net)?: [\u201c"](.*)[\u201d"]$/.exec(t);
-      if (m) { const hit = LINES[m[1]] && OVERHEARD.find(o => o[0].test(m[2])); return hit ? { general:m[1], clip:m[1].toLowerCase() + '_over_' + hit[1] } : null; }
-      m = /^Overheard, Gen\. (.+?[\u2019']s (engineers|salvage team)): [\u201c"]/.exec(t);
-      return m ? { general:m[1], clip:m[2] === 'engineers' ? 'crew_engineers' : 'crew_salvage' } : null;
+      m = /^Overheard(?: on an open channel)?, Gen\. ([A-Za-z]+)(?: to Gen\. (.+?)|[\u2019']s staff net)?: [\u201c"](.*)[\u201d"]$/.exec(t);
+      if (m) { const hit = LINES[m[1]] && OVERHEARD.find(o => o[0].test(m[3])), plainClip = hit && m[1].toLowerCase() + '_over_' + hit[1]; return hit ? { general:m[1], clip:pieced(m[1], hit[1], m[3], m[2]) || plainClip, spare:plainClip } : null; }
+      m = /^Overheard, Gen\. (.+?[\u2019']s (engineers|salvage team)): [\u201c"](?:Coming out of )?(.+?) (?:is scrubbed|heavy)\./.exec(t);
+      if (!m) return null;
+      const eng = m[2] === 'engineers', r = PLACES[m[3]], spare = eng ? 'crew_engineers' : 'crew_salvage';
+      return { general:m[1], clip: r ? 'over:crew|' + (eng ? 'r_' + r + '|c_scrubbed' : 'c_coming|r_' + r + '|c_heavy') : spare, spare };
     },
     speak
   };
