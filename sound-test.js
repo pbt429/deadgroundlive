@@ -167,10 +167,13 @@
     el('p', 'This is a practice world, and it starts you off as a brand new player. Nothing here touches World 1 or your real army. Press a button to make something happen, and the game reacts within about two seconds.').style.margin = '0 0 8px';
     const pics = el('div'); pics.style.cssText = 'margin:0 0 6px'; el('h3', 'New pictures', pics).style.cssText = 'font-size:15px;margin:0';
     btn('See the title screen', () => { sessionStorage.setItem('dg.title', '1'); location.reload(); }, pics);
-    const clip = t => () => { const g = window.DG_PAGE; g.goTab('intel'); g.setState({ intelStatus:'' }); setTimeout(() => { Promise.resolve(window.DGSound.mission('kidnap', t)).then(() => g.setState({ intelStatus:t })); }, 700); };
-    btn('See the kidnapping clip, it works', clip('Kidnap officer against Gen. Kaur succeeded. Prisoner taken, $2,750 in ransom.'), pics);
-    btn('See the kidnapping clip, it fails and the team gets out', clip('Kidnap officer against Gen. Kaur was compromised. The detachment got out intact.'), pics);
-    btn('See the kidnapping clip, it fails and the team is lost', clip('Kidnap officer against Gen. Kaur was compromised. The detachment did not come back.'), pics);
+    if (window.DGArt && DGArt.ids) { const l = el('label', 'Pick a clip to watch ', pics); l.htmlFor = 'st-clip'; l.style.cssText = 'display:block;margin:8px 0 4px';
+      const sel = el('select', '', pics); sel.id = 'st-clip'; sel.style.cssText = 'margin:4px 8px 4px 0;padding:9px;font:13px sans-serif;background:#0c0a08;color:#e8e0d6;border:1px solid #5f9fe8;max-width:100%';
+      DGArt.ids().forEach(i => { const o = el('option', DGArt.name(i).replace(/ clip$/, ''), sel); o.value = i; });
+      btn('Watch it', () => DGArt.play(sel.value, null, false), pics);
+      const l2 = el('label', 'Pick a general to hear and see ', pics); l2.htmlFor = 'st-gen'; l2.style.cssText = 'display:block;margin:8px 0 4px';
+      const sg = el('select', '', pics); sg.id = 'st-gen'; sg.style.cssText = sel.style.cssText; AI.forEach(x => { const o = el('option', 'Gen. ' + x[1], sg); o.value = x[1]; });
+      btn('Play the general', () => window.DGSound.speak('st', [sg.value.toLowerCase() + '_took1']), pics); }
     const ul = el('ul'); ul.style.cssText = 'list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap';
     const st = document.createElement('p'); st.setAttribute('role', 'status'); st.style.cssText = 'margin:8px 0 0;min-height:21px;color:#c49b2f';
     Object.keys(SCENES).forEach(k => btn(SCENES[k][0], () => { SCENES[k][1](); save(); st.textContent = ''; setTimeout(() => { st.textContent = k === 'quiet' ? 'News cleared.' : 'Done.'; if (k === 'quiet') location.reload(); }, 50); }, el('li', '', ul)));
