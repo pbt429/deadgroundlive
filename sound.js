@@ -195,7 +195,31 @@
   }
   // The title theme. It only plays when asked, and gives way to everything else so it never covers speech from the game.
   let theme = null;
-  function stopTheme() { if (!theme) return; const t = theme; theme = null; try { t.pause(); t.removeAttribute('src'); t.load(); } catch (e) {} changed(); }
+  // On the title screen it starts by itself. Browsers may hold it back until the visitor presses or taps something, so it tries again then.
+  // Escape stops it, and once stopped it stays stopped.
+  let pending = null;
+  function disarm() { if (!pending) return; const t = pending; pending = null; document.removeEventListener('keydown', nudge, true); document.removeEventListener('click', nudge, true); return t; }
+  function nudge(e) {
+    if (!pending) return;
+    if (e && (e.key === 'Escape' || (e.target && e.target.closest && e.target.closest('[data-theme]')))) { disarm(); return; }
+    if (document.hidden) return;
+    const t = pending, p = t.play();
+    if (p) p.then(() => {
+      if (theme === t) return;
+      if (pending !== t || document.hidden) { t.pause(); return; }
+      disarm(); theme = t; log('theme'); changed();
+    }, () => {});
+  }
+  function autoTheme() {
+    if (theme || pending || !(prefs.fxOn || prefs.voiceOn)) return;
+    const t = pending = new Audio(BASE + 'theme.mp3'); t.volume = 0.4;
+    t.addEventListener('ended', () => { if (theme === t) { theme = null; changed(); } });
+    document.addEventListener('keydown', nudge, true); document.addEventListener('click', nudge, true);
+    nudge();
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && theme) stopTheme(); }, true);
+  function stopTheme() { const held = disarm(); if (held) try { held.pause(); } catch (e) {}
+    if (!theme) return; const t = theme; theme = null; try { t.pause(); t.removeAttribute('src'); t.load(); } catch (e) {} changed(); }
   function playTheme() {
     if (theme) { stopTheme(); return; }
     stopVoice(); stopCall(); queue = []; waiting = null;
@@ -314,7 +338,7 @@
       else if (/^(Trade done with|You sent )/.test(status)) callOut([['voice', 'officer_tradedone'], ['fx', 'trade']]);
     },
     ordered: key => { if (ORDERED.indexOf(key) >= 0) callOut([['voice', 'ordered_' + key]]); },
-    theme: playTheme, themeOff: stopTheme, themeOn: () => !!theme,
+    theme: playTheme, themeAuto: autoTheme, themeOff: stopTheme, themeOn: () => !!theme,
     message: () => fx('message'),
     geigerLevel: tier => tier >= 2 ? 'high' : tier === 1 ? 'medium' : 'low',
     geiger: level => fx('geiger_' + level),
