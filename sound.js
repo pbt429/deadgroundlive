@@ -193,6 +193,18 @@
       playing = start(b, 'fx', 0, /^geiger/.test(name) ? 4 : 0); log(name);
     }).catch(() => {});
   }
+  // The title theme. It only plays when asked, and gives way to everything else so it never covers speech from the game.
+  let theme = null;
+  function stopTheme() { if (!theme) return; const t = theme; theme = null; try { t.pause(); t.removeAttribute('src'); t.load(); } catch (e) {} changed(); }
+  function playTheme() {
+    if (theme) { stopTheme(); return; }
+    stopVoice(); stopCall(); queue = []; waiting = null;
+    const t = theme = new Audio(BASE + 'theme.mp3'); t.volume = 0.6;
+    const end = () => { if (theme === t) { theme = null; changed(); } };
+    t.addEventListener('ended', end); t.addEventListener('error', end);
+    changed(); const p = t.play(); if (p) p.then(() => log('theme'), end);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopTheme(); });
   function stopVoice() {
     voiceRun++;
     if (voice) { voice.src.forEach(s => { try { s.stop(); } catch (e) {} }); }
@@ -202,7 +214,7 @@
   // spare: a recording to use if the first can't be put together.
   function speak(id, names, spare) {
     if (voice && voice.id === id) { stopVoice(); return; }
-    stopVoice(); stopCall(); queue = []; waiting = null;
+    stopVoice(); stopCall(); stopTheme(); queue = []; waiting = null;
     const c = ctx(); if (!c) return;
     names = names.filter(n => prefs.fxOn || !/^fx:/.test(n)).map(vary);
     const run = voiceRun;
@@ -235,6 +247,7 @@
   }
   function nextCall() {
     if (call || voice || !queue.length) return;
+    stopTheme();
     const q = queue.shift(), mine = call = { steps:q.steps, order:q.order, cue:q.cue, src:[] };
     const done = () => { if (call === mine) { if (mine.cue) mine.cue(); call = null; nextCall(); } };
     Promise.all(q.steps.map(x => load(x[1]).catch(() => null))).then(bufs => {
@@ -301,6 +314,7 @@
       else if (/^(Trade done with|You sent )/.test(status)) callOut([['voice', 'officer_tradedone'], ['fx', 'trade']]);
     },
     ordered: key => { if (ORDERED.indexOf(key) >= 0) callOut([['voice', 'ordered_' + key]]); },
+    theme: playTheme, themeOff: stopTheme, themeOn: () => !!theme,
     message: () => fx('message'),
     geigerLevel: tier => tier >= 2 ? 'high' : tier === 1 ? 'medium' : 'low',
     geiger: level => fx('geiger_' + level),
