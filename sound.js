@@ -80,6 +80,13 @@
     ['mines_laid', l => /^Mine package laid/.test(l.text), 'minelay'],
     ['units_ready', l => l.cat === 'ready' && / entered service\./.test(l.text) && !/Barracks|Hangar|Motor pool|Headquarters|Depot|Synth|Radio|Flak|Silo|plant|battery/i.test(l.text), 'units_ready']
   ];
+  // The clip for each kind of news.
+  const NEWS_CLIP = { season_over:'season_end', lost_ground:'lost_ground', region_dead:'region_dead', pact_broken:'pact_broken', our_mines:'minefield', attack_failed:'defeat', mined:'minefield',
+    expedition_lost:'exped_lost', took_ground:'victory', strike_done:'victory', pact:'pact' };
+  function pictures(items) {
+    const out = worst(items).map(e => e[0] === 'expedition_back' ? (items.some(FOUND) ? 'exped_found' : null) : NEWS_CLIP[e[0]]).filter(Boolean);
+    return out.filter((x, i) => out.indexOf(x) === i);
+  }
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const plain = s => s.replace(/[\u2018\u2019]/g, '\'').trim();
   // What an AI general writes to you. {p} is you, spoken as General.
@@ -232,10 +239,12 @@
   function stopVoice() {
     voiceRun++;
     if (voice) { voice.src.forEach(s => { try { s.stop(); } catch (e) {} }); }
-    const was = voice; voice = null; levels(); if (was) { changed(); setTimeout(nextCall, 0); }
+    const was = voice; voice = null; face(null); levels(); if (was) { changed(); setTimeout(nextCall, 0); }
   }
   // Plays one or more clips in a row: a name is a voice recording, 'fx:name' is a sound effect. Pressing the same button again stops it.
   // spare: a recording to use if the first can't be put together.
+  const face = n => { if (window.DGArt) window.DGArt.face(n); };
+  const talker = n => Object.keys(LINES).find(g => n.indexOf('over:' + g.toLowerCase() + '|') === 0 || n.indexOf(g.toLowerCase() + '_') === 0) || null;
   function speak(id, names, spare) {
     if (voice && voice.id === id) { stopVoice(); return; }
     stopVoice(); stopCall(); stopTheme(); queue = []; waiting = null;
@@ -249,36 +258,42 @@
       if (run !== voiceRun) return;
       let at = c.currentTime + 0.05; const src = [];
       r.slice(1).forEach((b, i) => { if (!b) return; const isFx = /^fx:/.test(names[i]); src.push(start(b, isFx ? 'fx' : 'voice', at)); at += b.duration + (isFx ? 0.1 : 0.25); });
-      voice = { id, src }; log(names.join('+')); levels(); changed();
-      src[src.length - 1].onended = () => { if (run === voiceRun) { voice = null; levels(); changed(); nextCall(); } };
+      voice = { id, src }; face(talker(names[0] || '')); log(names.join('+')); levels(); changed();
+      src[src.length - 1].onended = () => { if (run === voiceRun) { voice = null; face(null); levels(); changed(); nextCall(); } };
     }).catch(() => { if (run === voiceRun) stopVoice(); });
   }
   // Call-outs: the officer and the effects one after another, never on top of each other.
   // An order speaks right away. News waits for whatever is being said to finish.
   let queue = [], call = null;
   function stopCall() {
-    if (call) { const c = call; call = null; clearTimeout(c.timer); if (c.cue) c.cue(); c.src.forEach(s => { s.onended = null; try { s.stop(); } catch (e) {} }); }
+    if (call) { const c = call; call = null; clearTimeout(c.timer); clearTimeout(c.picTimer); if (c.cue) c.cue(); c.src.forEach(s => { s.onended = null; try { s.stop(); } catch (e) {} }); }
   }
   // cue: called when the last step starts, so the page can hold a result back until the officer says it.
-  function callOut(steps, wait, cue) {
+  // show: the clip that goes with it. It starts with the effect, so the picture and the sound arrive together.
+  function callOut(steps, wait, cue, show) {
+    const pic = window.DGArt && show ? () => window.DGArt.auto(show) : null;
+    if (pic) window.DGArt.warm(show);
     steps = steps.filter(x => x[1] && (x[0] === 'fx' ? prefs.fxOn : prefs.voiceOn)).map(x => [x[0], vary(x[1]), x[2], x[3]]);
-    if (!steps.length) return;
-    const c = ctx(); if (!c) return;
-    if (c.state !== 'running') { waiting = { steps, at:Date.now() }; return; }
-    if (!wait) { stopVoice(); if (call && call.order) stopCall(); queue.unshift({ steps, order:true, cue, cueAt:Math.max(0, steps.findIndex(x => x[3])) }); if (call) { if (!call.cue) queue.push({ steps:call.steps, order:false }); stopCall(); } }
-    else queue.push({ steps, order:false });
+    if (!steps.length) { if (pic) pic(); return; }
+    const c = ctx(); if (!c) { if (pic) pic(); return; }
+    if (c.state !== 'running') { waiting = { steps, at:Date.now() }; if (pic) pic(); return; }
+    const showAt = Math.max(0, steps.findIndex(x => x[0] === 'fx'));
+    if (!wait) { stopVoice(); if (call && call.order) stopCall(); queue.unshift({ steps, order:true, pic, showAt, cue, cueAt:Math.max(0, steps.findIndex(x => x[3])) }); if (call) { if (!call.cue) queue.push({ steps:call.steps, order:false }); stopCall(); } }
+    else queue.push({ steps, order:false, pic, showAt });
     nextCall();
   }
   function nextCall() {
     if (call || voice || !queue.length) return;
     stopTheme();
-    const q = queue.shift(), mine = call = { steps:q.steps, order:q.order, cue:q.cue, src:[] };
-    const done = () => { if (call === mine) { if (mine.cue) mine.cue(); call = null; nextCall(); } };
+    const q = queue.shift(), mine = call = { steps:q.steps, order:q.order, cue:q.cue, pic:q.pic, src:[] };
+    const done = () => { if (call === mine) { if (mine.cue) mine.cue(); if (mine.pic) mine.pic(); call = null; nextCall(); } };
+    if (mine.pic) mine.picTimer = setTimeout(() => { const p = mine.pic; mine.pic = null; if (p) p(); }, 5000);
     Promise.all(q.steps.map(x => load(x[1]).catch(() => null))).then(bufs => {
       if (call !== mine) return;
+      clearTimeout(mine.picTimer);
       if (playing) { try { playing.stop(); } catch (e) {} playing = null; }
       let at = ac.currentTime + 0.03;
-      bufs.forEach((b, i) => { if (b) { const len = /^geiger/.test(q.steps[i][1]) ? Math.min(4, b.duration) : 0; mine.src.push(start(b, q.steps[i][0], at, len)); if (mine.cue && i === q.cueAt) mine.timer = setTimeout(mine.cue, (at - ac.currentTime) * 1000); at += (len || b.duration) + (q.steps[i][2] || 0.1); } });
+      bufs.forEach((b, i) => { if (mine.pic && i === q.showAt) { const p = mine.pic; mine.pic = null; mine.picTimer = setTimeout(p, (at - ac.currentTime) * 1000); } if (b) { const len = /^geiger/.test(q.steps[i][1]) ? Math.min(4, b.duration) : 0; mine.src.push(start(b, q.steps[i][0], at, len)); if (mine.cue && i === q.cueAt) mine.timer = setTimeout(mine.cue, (at - ac.currentTime) * 1000); at += (len || b.duration) + (q.steps[i][2] || 0.1); } });
       if (!mine.src.length) return done();
       log(q.steps.map(x => x[1]).join('>'));
       mine.src[mine.src.length - 1].onended = done;
@@ -329,9 +344,9 @@
     order(mission) {
       if (mission === 'sweep') return callOut([['voice', 'officer_commence2'], ['fx', 'sweep']]);
       const say = ['officer_commence','officer_commence3'].concat(['assault','raid','siege'].indexOf(mission) >= 0 ? 'officer_commence2' : []).filter(n => n !== lastSaid.order);
-      callOut([['voice', lastSaid.order = say[Math.floor(Math.random() * say.length)]], ['fx', ORDER_SOUND[mission]]]);
+      callOut([['voice', lastSaid.order = say[Math.floor(Math.random() * say.length)]], ['fx', ORDER_SOUND[mission]]], false, null, ORDER_SOUND[mission] && mission);
     },
-    mines: () => callOut([['voice', 'ordered_mines'], ['fx', 'minelay']]),
+    mines: () => callOut([['voice', 'ordered_mines'], ['fx', 'minelay']], false, null, 'mines_laid'),
     // Trades: what was sent, answered or offered, going by what the server said.
     trade(status) {
       if (/^(Trade offered to|You asked )/.test(status)) callOut([['voice', 'officer_tradesent'], ['fx', 'trade']]);
@@ -342,17 +357,19 @@
     message: () => fx('message'),
     geigerLevel: tier => tier >= 2 ? 'high' : tier === 1 ? 'medium' : 'low',
     geiger: level => fx('geiger_' + level),
-    expedition: level => callOut([['voice', 'officer_expedition_start'], ['fx', 'geiger_' + level]]),
+    expedition: level => callOut([['voice', 'officer_expedition_start'], ['fx', 'geiger_' + level]], false, null, 'expedition'),
     // Covert work, prisoners, demolition, cleanup and pacts: the start line, the sound of it happening, then how it went. Resolves when the result is being spoken.
     mission(op, status) {
       const covert = ['sabotage','disrupt','rescue','kidnap'].indexOf(op) >= 0, line = k => ['voice', 'intel_' + op + '_' + k, 0.3];
       const FX = { sabotage:'sabotage', disrupt:'jamming', rescue:'cell_door', kidnap:'kidnap', spy:'morse', interrogate:'interrogate', ransom:'money', payRansom:'money', demolish:'demolish', decon:'decon', invite:'pact', breakPact:'pact_broken' };
       // With effects off there is still a breath between the two lines.
       const tell = (k, sound) => [['voice', 'intel_' + op + '_start', sound && prefs.fxOn ? 0.2 : 1.4], ['fx', sound, 0.2], ['voice', 'intel_' + op + '_' + k, 0.3, true]];
-      let steps;
+      const ONE = { spy:'spy', interrogate:'interrogate', demolish:'demolish', decon:'decon', breakPact:'pact_broken' };
+      let steps, pic = ONE[op];
       if (covert) {
         const won = / succeeded\./.test(status);
         if (!won && !/ was compromised\./.test(status)) return Promise.resolve();
+        pic = op + (won ? '_won' : '_lost');
         steps = tell(won ? 'won' : 'lost', won ? FX[op] : 'caught');
         if (!won) steps.push(['voice', /did not come back/.test(status) ? 'intel_team_lost' : 'intel_team_out']);
       } else if (op === 'invite') {
@@ -360,9 +377,10 @@
         steps = /^Offer sent/.test(status) ? [line('sent')] : /^Pact signed/.test(status) ? [['fx', 'pact', 0.2], ['voice', 'intel_invite_won', 0, true]]
           : / has signed\./.test(status) ? tell('won', 'pact') : / declined\./.test(status) ? tell('lost') : null;
         if (!steps) return Promise.resolve();
+        if (/^Pact signed| has signed\./.test(status)) pic = 'pact';
       } else steps = tell('won', FX[op]);
-      if (!prefs.voiceOn || !ctx() || ac.state !== 'running') { callOut(steps); return Promise.resolve(); }
-      return new Promise(go => { const t = setTimeout(go, 12000); callOut(steps, false, () => { clearTimeout(t); go(); }); });
+      if (!prefs.voiceOn || !ctx() || ac.state !== 'running') { callOut(steps, false, null, pic); return Promise.resolve(); }
+      return new Promise(go => { const t = setTimeout(go, 12000); callOut(steps, false, () => { clearTimeout(t); go(); }, pic); });
     },
     // How your own attacks and expeditions went, as officer lines. The briefing uses these too.
     results(items) {
@@ -405,8 +423,9 @@
         // A big batch would go on too long. The most pressing come first, and the rest is in the dispatches.
         say.slice(0, 6).forEach(n => steps.push(['voice', n]));
       }
-      callOut(steps, true);
+      callOut(steps, true, null, opening ? null : pictures(items)[0]);
     },
+    pictures,
     // The recording for a general's line, with the region spoken, or null if there isn't one.
     lineFor(general, text) {
       const t = plain(text || ''); let hit = null;
