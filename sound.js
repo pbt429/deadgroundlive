@@ -37,45 +37,84 @@
   const KEY = 'deadground.sound';
   const DEFAULTS = { fxOn:true, fx:7, voiceOn:true, voice:8, bgOn:false, bg:4 };
   const ORDER_SOUND = { assault:'assault', raid:'raid', airstrike:'air_campaign', siege:'siege', helo:'helicopter', missile:'missile' };
+  // Older recordings that came out too loud or too quiet, evened out when they play.
+  const GAIN = {"assault":0.85,"raid":0.76,"air_campaign":0.95,"siege":1.12,"helicopter":1.14,"win":0.84,"attacked":0.92,"message":0.79,"brief_dead":0.91,"brief_lost":1.13,"brief_quiet":0.9,"intel_invite_lost":1.13,"officer_attack_failed":1.09,"officer_expedition_back":0.91,"officer_failed":1.13,"officer_season_over":1.11,"officer_victory":0.9,"ordered_apc":0.9,"ordered_barracks":0.89,"ordered_bomb":0.83,"ordered_depot":0.9,"ordered_drone":0.89,"ordered_fjet":0.91,"ordered_flak":0.92,"ordered_fuel":0.89,"ordered_gren":0.9,"ordered_hq":0.9,"ordered_motorpool":0.9,"ordered_msl":0.89,"ordered_off":0.9,"ordered_sf":0.9,"ordered_snip":0.92,"ordered_tank":0.92,"region_ashlands":1.12,"region_boreal_watch":0.92,"region_northern_reach":0.89,"region_verdant_basin":0.91,"adeyemi_held3":1.14,"adeyemi_lost2":1.16,"adeyemi_lost3":1.2,"adeyemi_over_more":1.16,"adeyemi_over_shells":1.14,"adeyemi_took3":1.33,"brandt_lost2":0.86,"brandt_took3":0.85,"crew_salvage":1.13,"ishikawa_lost1":0.65,"ishikawa_took1":0.83,"ishikawa_took3":0.82,"kaur_held3":1.18,"kaur_over_bounced":0.89,"kaur_over_more":1.15,"kaur_took2":1.26,"kaur_took3":0.89,"lindqvist_held3":1.22,"lindqvist_over_mine":1.16,"lindqvist_over_more":1.16,"lindqvist_over_shells":1.4,"moreau_held1":1.13,"moreau_lost2":1.31,"moreau_over_mine":1.14,"moreau_over_more":1.19,"moreau_over_shells":1.21,"moreau_took2":1.36,"moreau_took3":1.23,"okafor_held3":1.17,"okafor_lost1":1.12,"okafor_over_more":1.17,"okafor_over_shells":1.25,"vashenko_held1":1.13,"vashenko_held2":1.26,"vashenko_lost2":1.35,"vashenko_over_mine":1.23,"vashenko_over_more":1.13,"vashenko_over_shells":1.23};
   // What the officer calls back when an order goes through: units, buildings and fuel.
   const ORDERED = ['inf','gren','snip','sf','off','apc','tank','drone','heli','fjet','bomb','msl',
     'barracks','hangar','motorpool','hq','depot','synth','radio','flak','silo','fuel'];
-  const WON = l => l.cat === 'battle' && !FAILED(l) && !/^Prisoner taken/.test(l.text);
+  // Mines are news of their own. Running into them, or a clearing team coming home, is not a victory.
+  const MINED = l => /^Your force ran into a minefield/.test(l.text), SWEPT = l => l.cat === 'battle' && /^Your mine clearing team is back/.test(l.text);
+  const WON = l => l.cat === 'battle' && !FAILED(l) && !MINED(l) && !SWEPT(l) && !/^Prisoner taken/.test(l.text);
+  const COMING = l => /^Your network on .+ reports a force moving on /.test(l.text), RAIDERS = l => l.cat === 'attacked' && /^(Saboteurs hit|Your signals were jammed|Special forces broke out)/.test(l.text);
+  const OUR_MINES = l => l.cat === 'attacked' && /^Your mines at .+ went off under /.test(l.text), TRADED = l => l.cat === 'trade' && / (took your trade|said yes and sent you|sent you) ?/.test(l.text);
+  const JILTED = l => / broke your pact\. Every general/.test(l.text), PACT = l => / accepted your pact\./.test(l.text);
   const FAILED = l => l.cat === 'battle' && /( failed\.| came up short)/.test(l.text);
   const LOST_TEAM = l => l.cat === 'expedition' && /team did not come back/.test(l.text);
   const EMPTY = l => l.cat === 'expedition' && /nothing worth carrying out|was stripped before the team/.test(l.text) && !LOST_TEAM(l);
   const FOUND = l => l.cat === 'expedition' && !LOST_TEAM(l) && !EMPTY(l);
   // Most serious first. The third item is the effect that goes with it, if any.
   const EVENTS = [
-    ['season_over', l => l.cat === 'season' && /^Season closed/.test(l.text), null],
+    ['season_over', l => l.cat === 'season' && /^Season closed/.test(l.text), 'season_end'],
     ['lost_ground', l => / from you\./.test(l.text), 'attacked'],
+    ['incoming', COMING, 'warning'],
     ['region_dead', l => /You have lost it\./.test(l.text), 'loss'],
-    ['officer_taken', l => /lifted one of your officers/.test(l.text), 'attacked'],
+    ['officer_taken', l => /(lifted|kidnapped) one of your officers/.test(l.text), 'attacked'],
+    ['pact_broken', JILTED, 'pact_broken'],
+    ['raiders', RAIDERS, 'sabotage'],
     ['treasury_empty', l => /^Treasury empty/.test(l.text), 'loss'],
-    ['contamination', l => /which is yours/.test(l.text), 'loss'],
-    ['held', l => l.cat === 'attacked' && !/^Your network on|broke your pact|lifted one of/.test(l.text), 'attacked'],
+    ['contamination', l => /which is yours/.test(l.text), 'gas_alarm'],
+    ['held', l => l.cat === 'attacked' && !OUR_MINES(l) && !/^Your (network on|people caught)|broke your pact|(lifted|kidnapped) one of|^The officer /.test(l.text), 'attacked'],
+    ['our_mines', OUR_MINES, 'minefield'],
     ['attack_failed', FAILED, 'loss'],
+    ['mined', MINED, 'minefield'],
     ['expedition_lost', LOST_TEAM, null],
     ['took_ground', l => l.cat === 'battle' && /succeeded\. Region taken/.test(l.text), 'win'],
-    ['strike_done', l => l.cat === 'battle', 'win'],
+    ['strike_done', WON, 'win'],
+    ['caught', l => /^Your people caught an enemy special forces/.test(l.text), 'caught'],
+    ['swept', SWEPT, 'sweep'],
+    ['pact', PACT, 'pact'],
+    ['trade', TRADED, 'trade'],
     ['halfway', l => /^Halfway point\./.test(l.text), null],
+    ['arrival', l => l.cat === 'arrival', 'arrival'],
     ['expedition_back', l => l.cat === 'expedition', null],
-    ['units_ready', l => l.cat === 'ready', null]
+    ['mines_laid', l => /^Mine package laid/.test(l.text), 'minelay'],
+    ['units_ready', l => l.cat === 'ready' && / entered service\./.test(l.text) && !/Barracks|Hangar|Motor pool|Headquarters|Depot|Synth|Radio|Flak|Silo|plant|battery/i.test(l.text), 'units_ready']
   ];
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const plain = s => s.replace(/[\u2018\u2019]/g, '\'').trim();
+  // What an AI general writes to you. {p} is you, spoken as General.
+  const TAUNTS = ['I can see your border from my headquarters, General {p}. It looks thin from here.','Your garrison at {r} is sleeping. I would wake it up if I were you.','Every season someone thinks they are the one who lasts. Every season they are wrong.','Count your men tonight, {p}. Count them again in the morning.','I have nothing against you. I just need {r} more than you do.','The wind is turning, General. Ask yourself which way your ground is facing.'];
+  const OWN = {
+    Vashenko:['You look tired, {p}. Tired generals leave doors open.','I could use {r}. I will be polite about it, at first.'],
+    Adeyemi:['How much fuel did that last attack cost you, {p}? I know exactly how much I have.','I measure in seasons. You measure in afternoons.'],
+    Kaur:['Stay small, {p}. It suits you.','I have more men on leave than you have under arms.'],
+    Lindqvist:['My offer of terms is open, {p}. It will not stay open forever.','I would rather trade with you than bury your men.'],
+    Moreau:['You will not see me coming, {p}. Nobody does.','Lock {r} at night. I am only saying.'],
+    Ishikawa:['Every port has a price, {p}. So does {r}.','I trade with everyone. Even you, if you ask nicely.'],
+    Brandt:['My walls are thicker than your patience, {p}.','Come and try {r} on my side of the line. I have been waiting.'],
+    Okafor:['Everything is for sale, {p}. Including your borders.','I bought low and I will sell {r} high. Make me an offer.'] };
+  // A few ways of saying the same thing, so the officer does not repeat himself.
+  const VARY = { officer_victory:3, officer_failed:3, officer_held:2 }, lastSaid = {};
+  function vary(n) {
+    const c = VARY[n]; if (!c) return n;
+    let i; do i = 1 + Math.floor(Math.random() * c); while (i === lastSaid[n]);
+    lastSaid[n] = i; return i > 1 ? n + i : n;
+  }
   const MATCH = {};
   Object.keys(LINES).forEach(g => { MATCH[g] = [];
-    ['took','held','lost'].forEach(k => LINES[g][k].forEach((t, i) =>
-      MATCH[g].push([new RegExp('^' + plain(t).split('{r}').map(esc).join('.{2,40}') + '$'), g.toLowerCase() + '_' + k + (i + 1)]))); });
+    const add = (t, piece, whole) => MATCH[g].push({ re:new RegExp('^' + plain(t).split('{r}').map(x => x.split('{p}').map(esc).join('.{1,40}')).join('(.{2,40})') + '$'),
+      parts:t.split('{r}').map((x, i, all) => /\w/.test(x) ? piece + (all.length > 1 || !whole ? 'ab'[i] : '') : null), region:t.indexOf('{r}') >= 0, whole });
+    ['took','held','lost'].forEach(k => LINES[g][k].forEach((t, i) => add(t, k + (i + 1), g.toLowerCase() + '_' + k + (i + 1))));
+    TAUNTS.concat(OWN[g] || []).forEach((t, i) => add(t, 't' + (i + 1), null)); });
+  const SPARE = {};   // the plain recording to fall back on when a line can't be put together
 
   // What the generals say about each other when we listen in. The names and regions stay in the written line.
   const OVERHEARD = [[/^(.+) is mine now\. Do not send boys after it\.$/, 'mine'], [/^Tell (.+) to stop wasting shells on (.+)\.$/, 'shells'],
     [/^(.+) hit us at (.+) and bounced\. Log it and move on\.$/, 'bounced'], [/^You will need more than that for (.+)\.$/, 'more']];
 
   // Overheard messages are put together from pieces in the general's own voice, so the names and regions are spoken.
-  // A general who has no pieces yet falls back to the plain recording of the line.
-  const PIECED = ['Brandt','Moreau','Okafor','Ishikawa','Lindqvist'], PLACES = {"Northern Reach":"northern_reach","The Ashlands":"ashlands","Gulf Corridor":"gulf_corridor","Andine Shelf":"andine_shelf","Verdant Basin":"verdant_basin","Southern Cone":"southern_cone","Atlantic Rim":"atlantic_rim","Iron Marches":"iron_marches","Boreal Watch":"boreal_watch","Tessarine Plain":"tessarine_plain","The Meridian":"the_meridian","Siberian Waste":"siberian_waste","Anatolian Gate":"anatolian_gate","Sand Sea Dominion":"sand_sea","Maghreb Line":"maghreb_line","Sahel Dust Belt":"sahel_dust","Equatorial Green":"equatorial_green","Cape Reserve":"cape_reserve","Steppe Khanate":"steppe_khanate","Han Basin":"han_basin","Indus Delta":"indus_delta","Monsoon Archipelago":"monsoon_arch","Pacific Marches":"pacific_marches","Southern Continent":"southern_continent"};
+  // If a piece is missing, the plain recording of the line is used instead.
+  const PIECED = Object.keys(LINES), PLACES = {"your border":"your_border","Northern Reach":"northern_reach","The Ashlands":"ashlands","Gulf Corridor":"gulf_corridor","Andine Shelf":"andine_shelf","Verdant Basin":"verdant_basin","Southern Cone":"southern_cone","Atlantic Rim":"atlantic_rim","Iron Marches":"iron_marches","Boreal Watch":"boreal_watch","Tessarine Plain":"tessarine_plain","The Meridian":"the_meridian","Siberian Waste":"siberian_waste","Anatolian Gate":"anatolian_gate","Sand Sea Dominion":"sand_sea","Maghreb Line":"maghreb_line","Sahel Dust Belt":"sahel_dust","Equatorial Green":"equatorial_green","Cape Reserve":"cape_reserve","Steppe Khanate":"steppe_khanate","Han Basin":"han_basin","Indus Delta":"indus_delta","Monsoon Archipelago":"monsoon_arch","Pacific Marches":"pacific_marches","Southern Continent":"southern_continent"};
   function pieced(who, kind, line, to) {
     const m = OVERHEARD.find(o => o[1] === kind)[0].exec(line), n = x => LINES[x] ? 'n_' + x.toLowerCase() : null, r = x => PLACES[x] ? 'r_' + PLACES[x] : null;
     const say = kind === 'mine' ? [r(m[1]), 'c_mine'] : kind === 'shells' ? ['c_tell', n(m[1]), 'c_shells', r(m[2])] : kind === 'bounced' ? [n(m[1]), 'c_hit', r(m[2]), 'c_bounced'] : ['c_more', r(m[1])];
@@ -125,12 +164,13 @@
   function load(name) {
     if (/^over:/.test(name)) return cache[name] || (cache[name] = assemble(name).catch(e => { delete cache[name]; throw e; }));
     if (!cache[name]) cache[name] = fetch(BASE + name + '.mp3').then(r => { if (!r.ok) throw new Error('missing ' + name); return r.arrayBuffer(); })
-      .then(b => new Promise((ok, no) => ctx().decodeAudioData(b, ok, no)))
+      .then(b => new Promise((ok, no) => ctx().decodeAudioData(b, ok, no))).then(b => { b.dgGain = GAIN[name] || 1; return b; })
       .catch(e => { delete cache[name]; throw e; });
     return cache[name];
   }
   function start(buf, group, at, dur) {
-    const s = ac.createBufferSource(); s.buffer = buf; s.connect(out[group]);
+    const s = ac.createBufferSource(); s.buffer = buf;
+    if (buf.dgGain && buf.dgGain !== 1) { const g = ac.createGain(); g.gain.value = buf.dgGain; s.connect(g); g.connect(out[group]); } else s.connect(out[group]);
     s.start(at || 0); if (dur) s.stop((at || ac.currentTime) + dur);
     return s;
   }
@@ -164,12 +204,12 @@
     if (voice && voice.id === id) { stopVoice(); return; }
     stopVoice(); stopCall(); queue = []; waiting = null;
     const c = ctx(); if (!c) return;
-    names = names.filter(n => prefs.fxOn || !/^fx:/.test(n));
+    names = names.filter(n => prefs.fxOn || !/^fx:/.test(n)).map(vary);
     const run = voiceRun;
     // Hold the floor from the moment it is asked for, so nothing else starts while the recordings load.
     voice = { id, src:[] }; levels(); changed();
     if (playing) { try { playing.stop(); } catch (e) {} playing = null; }
-    Promise.all([c.resume(), ...names.map(n => /^fx:/.test(n) ? load(n.slice(3)).catch(() => null) : load(n).catch(e => { if (!spare) throw e; return load(spare); }))]).then(r => {
+    Promise.all([c.resume(), ...names.map(n => /^fx:/.test(n) ? load(n.slice(3)).catch(() => null) : load(n).catch(e => { const s = spare || SPARE[n]; if (!s) throw e; return load(s); }))]).then(r => {
       if (run !== voiceRun) return;
       let at = c.currentTime + 0.05; const src = [];
       r.slice(1).forEach((b, i) => { if (!b) return; const isFx = /^fx:/.test(names[i]); src.push(start(b, isFx ? 'fx' : 'voice', at)); at += b.duration + (isFx ? 0.1 : 0.25); });
@@ -185,11 +225,11 @@
   }
   // cue: called when the last step starts, so the page can hold a result back until the officer says it.
   function callOut(steps, wait, cue) {
-    steps = steps.filter(x => x[1] && (x[0] === 'fx' ? prefs.fxOn : prefs.voiceOn));
+    steps = steps.filter(x => x[1] && (x[0] === 'fx' ? prefs.fxOn : prefs.voiceOn)).map(x => [x[0], vary(x[1]), x[2], x[3]]);
     if (!steps.length) return;
     const c = ctx(); if (!c) return;
     if (c.state !== 'running') { waiting = { steps, at:Date.now() }; return; }
-    if (!wait) { stopVoice(); if (call && call.order) stopCall(); queue.unshift({ steps, order:true, cue, cueAt:Math.min(1, steps.length - 1) }); if (call) { if (!call.cue) queue.push({ steps:call.steps, order:false }); stopCall(); } }
+    if (!wait) { stopVoice(); if (call && call.order) stopCall(); queue.unshift({ steps, order:true, cue, cueAt:Math.max(0, steps.findIndex(x => x[3])) }); if (call) { if (!call.cue) queue.push({ steps:call.steps, order:false }); stopCall(); } }
     else queue.push({ steps, order:false });
     nextCall();
   }
@@ -249,29 +289,42 @@
     onChange(f) { listeners.push(f); return () => { listeners = listeners.filter(x => x !== f); }; },
     speaking: id => !!voice && voice.id === id,
     // Attack committed: the officer gives the word, then the guns.
-    order: mission => callOut([['voice', 'officer_commence'], ['fx', ORDER_SOUND[mission]]]),
+    order(mission) {
+      if (mission === 'sweep') return callOut([['voice', 'officer_commence2'], ['fx', 'sweep']]);
+      const say = ['officer_commence','officer_commence3'].concat(['assault','raid','siege'].indexOf(mission) >= 0 ? 'officer_commence2' : []).filter(n => n !== lastSaid.order);
+      callOut([['voice', lastSaid.order = say[Math.floor(Math.random() * say.length)]], ['fx', ORDER_SOUND[mission]]]);
+    },
+    mines: () => callOut([['voice', 'ordered_mines'], ['fx', 'minelay']]),
+    // Trades: what was sent, answered or offered, going by what the server said.
+    trade(status) {
+      if (/^(Trade offered to|You asked )/.test(status)) callOut([['voice', 'officer_tradesent'], ['fx', 'trade']]);
+      else if (/^(Trade done with|You sent )/.test(status)) callOut([['voice', 'officer_tradedone'], ['fx', 'trade']]);
+    },
     ordered: key => { if (ORDERED.indexOf(key) >= 0) callOut([['voice', 'ordered_' + key]]); },
     message: () => fx('message'),
     geigerLevel: tier => tier >= 2 ? 'high' : tier === 1 ? 'medium' : 'low',
     geiger: level => fx('geiger_' + level),
     expedition: level => callOut([['voice', 'officer_expedition_start'], ['fx', 'geiger_' + level]]),
-    // Covert work, prisoners, demolition, cleanup and pacts: the start line, a breath, then how it went. Resolves when the result is being spoken.
+    // Covert work, prisoners, demolition, cleanup and pacts: the start line, the sound of it happening, then how it went. Resolves when the result is being spoken.
     mission(op, status) {
-      const covert = ['sabotage','disrupt','rescue','kidnap'].indexOf(op) >= 0, line = (k, gap) => ['voice', 'intel_' + op + '_' + k, gap];
+      const covert = ['sabotage','disrupt','rescue','kidnap'].indexOf(op) >= 0, line = k => ['voice', 'intel_' + op + '_' + k, 0.3];
+      const FX = { sabotage:'sabotage', disrupt:'jamming', rescue:'cell_door', kidnap:'kidnap', spy:'morse', interrogate:'interrogate', ransom:'money', payRansom:'money', demolish:'demolish', decon:'decon', invite:'pact', breakPact:'pact_broken' };
+      // With effects off there is still a breath between the two lines.
+      const tell = (k, sound) => [['voice', 'intel_' + op + '_start', sound && prefs.fxOn ? 0.2 : 1.4], ['fx', sound, 0.2], ['voice', 'intel_' + op + '_' + k, 0.3, true]];
       let steps;
       if (covert) {
         const won = / succeeded\./.test(status);
         if (!won && !/ was compromised\./.test(status)) return Promise.resolve();
-        steps = [line('start', 1.4), line(won ? 'won' : 'lost', 0.3)];
+        steps = tell(won ? 'won' : 'lost', won ? FX[op] : 'caught');
         if (!won) steps.push(['voice', /did not come back/.test(status) ? 'intel_team_lost' : 'intel_team_out']);
       } else if (op === 'invite') {
         // A real player answers later, and signing an offer already made to you needs no opening line.
-        steps = /^Offer sent/.test(status) ? [line('sent')] : /^Pact signed/.test(status) ? [line('won')]
-          : / has signed\./.test(status) ? [line('start', 1.4), line('won')] : / declined\./.test(status) ? [line('start', 1.4), line('lost')] : null;
+        steps = /^Offer sent/.test(status) ? [line('sent')] : /^Pact signed/.test(status) ? [['fx', 'pact', 0.2], ['voice', 'intel_invite_won', 0, true]]
+          : / has signed\./.test(status) ? tell('won', 'pact') : / declined\./.test(status) ? tell('lost') : null;
         if (!steps) return Promise.resolve();
-      } else steps = [line('start', 1.4), line('won')];
+      } else steps = tell('won', FX[op]);
       if (!prefs.voiceOn || !ctx() || ac.state !== 'running') { callOut(steps); return Promise.resolve(); }
-      return new Promise(go => { const t = setTimeout(go, 8000); callOut(steps, false, () => { clearTimeout(t); go(); }); });
+      return new Promise(go => { const t = setTimeout(go, 12000); callOut(steps, false, () => { clearTimeout(t); go(); }); });
     },
     // How your own attacks and expeditions went, as officer lines. The briefing uses these too.
     results(items) {
@@ -288,19 +341,50 @@
     news(items, opening) {
       const h = worst(items).find(e => e[2]), steps = [], r = this.results(items);
       if (h) steps.push(['fx', h[2]]);
-      if (!opening) r.war.concat(r.teams).forEach(n => steps.push(['voice', n]));
+      if (!opening) {
+        const has = f => items.some(f), say = [];
+        const to = items.filter(COMING).map(l => PLACES[(/ moving on (.+?)\. Arrival/.exec(l.text) || [])[1]]).filter(Boolean);
+        if (has(COMING)) { say.push('officer_incoming'); to.slice(0, 2).forEach(p => say.push('region_' + p)); }
+        const gone = items.map(l => PLACES[(/^.+? took (.+?) from you\./.exec(l.text) || [])[1]]).filter(Boolean);
+        if (gone.length) { say.push('officer_lost_ground'); gone.slice(0, 2).forEach(p => say.push('region_' + p)); }
+        if (has(l => /(lifted|kidnapped|took) one of your officers/.test(l.text))) say.push('officer_officer_taken');
+        if (has(JILTED)) say.push('officer_pactbroken');
+        if (has(RAIDERS)) say.push('officer_sfhit');
+        if (has(l => l.cat === 'attacked' && /garrison broke from | missile round\(s\) into /.test(l.text))) say.push('officer_weakened');
+        if (has(l => l.cat === 'attacked' && / was thrown back[. ]/.test(l.text) && !/but your garrison broke/.test(l.text))) say.push('officer_held');
+        if (has(OUR_MINES)) say.push('officer_ourmines');
+        if (has(MINED)) say.push('officer_minehit');
+        r.war.concat(r.teams).forEach(n => say.push(n));
+        if (has(SWEPT)) say.push('officer_sweepback');
+        if (has(l => / men deserted in the last day/.test(l.text))) say.push('officer_deserted');
+        if (has(l => /^Your network on .+ reports a minefield/.test(l.text))) say.push('officer_minesfound');
+        if (has(l => /^Mine package laid/.test(l.text))) say.push('officer_mineslaid');
+        if (has(PACT)) say.push('officer_pactaccepted');
+        if (has(l => / has offered you a pact\./.test(l.text))) say.push('officer_pactoffer');
+        if (has(l => l.cat === 'trade' && / (offers you|is asking you for) /.test(l.text))) say.push('officer_tradeoffer');
+        if (has(TRADED)) say.push('officer_tradedone');
+        if (has(l => l.cat === 'arrival')) say.push('officer_arrival');
+        // A big batch would go on too long. The most pressing come first, and the rest is in the dispatches.
+        say.slice(0, 6).forEach(n => steps.push(['voice', n]));
+      }
       callOut(steps, true);
     },
-    // The recording for a general's line, or null if there isn't one.
+    // The recording for a general's line, with the region spoken, or null if there isn't one.
     lineFor(general, text) {
-      const m = MATCH[general]; if (!m) return null;
-      const t = plain(text), hit = m.find(x => x[0].test(t));
-      return hit ? hit[1] : null;
+      const t = plain(text || ''); let hit = null;
+      const m = (MATCH[general] || []).find(x => hit = x.re.exec(t)); if (!m) return null;
+      const place = m.region ? PLACES[hit[1]] : null;
+      if (m.whole && !place) return m.whole;
+      if (m.region && !place) return null;
+      const say = m.region ? [m.parts[0], 'r_' + place, m.parts[1]] : [m.parts[0]];
+      const clip = 'over:' + general.toLowerCase() + '|' + say.filter(Boolean).join('|');
+      if (m.whole) SPARE[clip] = m.whole;
+      return clip;
     },
     radioIn(text) {
       const t = text || '';
       let m = /^Radio, Gen\. ([A-Za-z]+): [\u201c"](.*)[\u201d"]$/.exec(t);
-      if (m) { const clip = this.lineFor(m[1], m[2]); return clip ? { general:m[1], clip } : null; }
+      if (m) { const clip = this.lineFor(m[1], m[2]); return clip ? { general:m[1], clip, spare:SPARE[clip] } : null; }
       m = /^Overheard(?: on an open channel)?, Gen\. ([A-Za-z]+)(?: to Gen\. (.+?)|[\u2019']s staff net)?: [\u201c"](.*)[\u201d"]$/.exec(t);
       if (m) { const hit = LINES[m[1]] && OVERHEARD.find(o => o[0].test(m[3])), plainClip = hit && m[1].toLowerCase() + '_over_' + hit[1]; return hit ? { general:m[1], clip:pieced(m[1], hit[1], m[3], m[2]) || plainClip, spare:plainClip } : null; }
       m = /^Overheard, Gen\. (.+?[\u2019']s (engineers|salvage team)): [\u201c"](?:Coming out of )?(.+?) (?:is scrubbed|heavy)\./.exec(t);
